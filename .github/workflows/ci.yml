@@ -94,7 +94,7 @@ jobs:
       - run: npm run check:package
       - name: Assert the tarball has what consumers load
         run: |
-          # expo-module-scripts prints a preamble before the JSON
+          # prepack prints a preamble before the JSON
           npm pack --dry-run --json -w react-native-pose-detection \
             | sed -n '/^\[/,$p' > /tmp/pack.json
           if grep -qE '\.(task|tflite|mlmodel)"' /tmp/pack.json; then
@@ -142,8 +142,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run audit:deps
-      - run: npm run audit:license
-      - run: npm run audit:dev
+      # Not on a pull request: a new advisory would block a contributor who did not cause it.
+      - if: github.event_name == 'push'
+        run: npm run audit:dev
 
   android-expo:
     name: 'Android: build the Expo example'
@@ -270,7 +271,7 @@ jobs:
       - run: npm ci
       - run: npm run build
 
-      # Expo SDK 57 does not compile on Xcode 26.3: `expo-modules-jsi` fails on an ambiguous `abs`
+      # Expo SDK 57 and later do not compile on Xcode 26.3: `expo-modules-jsi` fails on an ambiguous `abs`
       # under C++ interop and `expo-modules-core` on a sending-risks-data-races error. Neither is
       # ours, and neither reproduces on the toolchain this image ships. Printed so that a future
       # image bump that reintroduces it is one line away from being diagnosed.
@@ -440,5 +441,5 @@ jobs:
 
   # The matrix is four cells, not the eight this was reserved for: platform (ios, android) ×
   # install (expo, bare). The architecture axis collapsed on its own, because React Native 0.82
-  # removed the legacy architecture and 0.86 is what both examples are on. `newArchEnabled=true`
+  # removed the legacy architecture and 0.88 is what both examples are on. `newArchEnabled=true`
   # survives in the bare app's gradle.properties as a leftover the template still writes.

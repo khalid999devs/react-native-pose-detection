@@ -1,0 +1,88 @@
+name: Compatibility
+
+# The examples are on the newest Expo SDK. This builds the package, packed as npm would serve it,
+# into fresh apps on the older SDKs it still supports.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/core/android/**'
+      - 'packages/core/ios/**'
+      - 'packages/core/plugin/**'
+      - 'packages/core/package.json'
+      - '.github/workflows/compat.yml'
+  pull_request:
+    paths:
+      - 'packages/core/android/**'
+      - 'packages/core/ios/**'
+      - 'packages/core/plugin/**'
+      - 'packages/core/package.json'
+      - '.github/workflows/compat.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: 'SDK ${{ matrix.sdk }} on ${{ matrix.platform }}'
+    runs-on: ${{ matrix.platform == 'ios' && 'macos-latest' || 'ubuntu-latest' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        sdk: [56, 57]
+        platform: [android, ios]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - if: matrix.platform == 'android'
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - run: npm ci
+      - name: Pack the package
+        run: |
+          mkdir "$RUNNER_TEMP/pack"
+          npm pack -w react-native-pose-detection --pack-destination "$RUNNER_TEMP/pack"
+
+      - name: Create an app and install the package
+        working-directory: ${{ runner.temp }}
+        run: |
+          npx --yes create-expo-app@latest app --template "blank-typescript@sdk-${{ matrix.sdk }}" --yes
+          cd app
+          npm install "$RUNNER_TEMP"/pack/*.tgz
+          node -e "
+            const fs = require('fs');
+            const app = JSON.parse(fs.readFileSync('app.json'));
+            app.expo.plugins = [...(app.expo.plugins ?? []), 'react-native-pose-detection'];
+            app.expo.android = { ...app.expo.android, package: 'com.posedetection.compat' };
+            app.expo.ios = { ...app.expo.ios, bundleIdentifier: 'com.posedetection.compat' };
+            fs.writeFileSync('app.json', JSON.stringify(app, null, 2));
+          "
+          npx expo prebuild --platform ${{ matrix.platform }} --no-install
+          npx react-native-pose-detection doctor
+
+      - name: Build for Android
+        if: matrix.platform == 'android'
+        working-directory: ${{ runner.temp }}/app/android
+        run: ./gradlew :app:assembleDebug --no-daemon -PreactNativeArchitectures=arm64-v8a
+
+      - name: Build for iOS
+        if: matrix.platform == 'ios'
+        working-directory: ${{ runner.temp }}/app/ios
+        run: |
+          pod install
+          brew list xcbeautify >/dev/null 2>&1 || brew install xcbeautify
+          set -o pipefail
+          xcodebuild build -workspace app.xcworkspace -scheme app -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions
