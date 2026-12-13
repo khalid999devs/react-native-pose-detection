@@ -6,23 +6,37 @@ on the commit that was published.
 
 ## Unreleased
 
-Expo SDK 58 and React Native 0.88 support. The iOS and Android code is the same as in 0.2.2, and so
-is the API, so nothing changes in an app that stays on SDK 56 or 57.
+Expo SDK 58 and React Native 0.88 support, and a fix for Android release builds. The API, the Swift
+and the Kotlin are the same as in 0.2.2.
+
+**Take this version before you move to SDK 58.** SDK 58 shrinks Android release builds by default,
+and 0.2.x up to 0.2.2 detects nothing in a shrunk build.
 
 ### Upgrading
 
-**From 0.2.x:** nothing to change. You don't have to move to SDK 58 to take this version.
+**From 0.2.x:** nothing to change, on SDK 56, 57 or 58.
 
 **Moving your app to SDK 58:** upgrade Expo and React Native together, as you would without this
 package, then run `npx react-native-pose-detection doctor`. A bare app also needs Kotlin 2.2 or
 newer in `android/build.gradle`, which Expo SDK 58 requires.
 
+### Fixed
+
+- **Android:** detection works in release builds shrunk with R8. The camera opened, and then every
+  detector failed with `DETECTOR_INIT_FAILED`, in release builds only. The package now ships the rule
+  that keeps the classes MediaPipe looks up by name.
+
+### Tested
+
+Built from the packed package, on both platforms: new Expo apps on SDK 56, 57 and 58, and new bare
+apps on React Native 0.85, 0.86 and 0.88. The SDK 59 beta builds too.
+
 ### Changed
 
 - `doctor` and `fetch-model` know the React Native 0.88 and Expo SDK 58 pair, and suggest it on a React
   Native that no Expo SDK is built for, such as 0.87.
-- The installation guide: `npx install-expo-modules@latest` now wires bare apps on React Native 0.85,
-  0.86 and 0.88, so the manual steps are a fallback.
+- The installation guide covers `npx install-expo-modules@latest` on each React Native version, and
+  the two things to check after it.
 
 ### Security
 
@@ -82,6 +96,11 @@ straight to 0.2.2. The full details are in the
   the [0.2.0](https://github.com/khalid999devs/react-native-pose-detection/releases/tag/v0.2.0)
   and [0.2.1](https://github.com/khalid999devs/react-native-pose-detection/releases/tag/v0.2.1)
   notes.
+
+### Tested
+
+Built from the packed package, on both platforms: new Expo apps on SDK 56, 57 and 58, and new bare
+apps on React Native 0.85, 0.86 and 0.88. The SDK 59 beta builds too.
 
 ### Changed
 
@@ -171,6 +190,11 @@ these first.
   replacing the global level.
 - **Android `delegate="auto"`** starts on the CPU and moves to the GPU once it is ready, so
   `onReady` reports `'CPU'` and `onPerformanceChange` reports the move with reason `'delegate'`.
+
+### Tested
+
+Built from the packed package, on both platforms: new Expo apps on SDK 56, 57 and 58, and new bare
+apps on React Native 0.85, 0.86 and 0.88. The SDK 59 beta builds too.
 
 ### Changed
 

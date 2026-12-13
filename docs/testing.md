@@ -192,15 +192,16 @@ from the table rather than pinned at one.
 
 | Cell | Builds | Also asserts |
 | --- | --- | --- |
-| `android-expo` | Debug APK after `expo prebuild` | the model and the camera permission written by the plugin, four ABIs, exactly one model |
+| `android-expo` | Debug APK after `expo prebuild`, then a shrunk Release one | the model and the camera permission written by the plugin, four ABIs, exactly one model, and that R8 kept the classes MediaPipe finds by name |
 | `android-bare` | Debug APK after the CLI install | `doctor`, the committed Xcode project unchanged, the module autolinked, and the JUnit suite |
 | `ios-expo` | Simulator Debug after `pod install` | the model registered in the target, and exactly one in the app bundle |
 | `ios-bare` | Simulator **Release** after `pod install` | `Podfile.lock` unchanged, the pod autolinked, and `PoseDetectionModule` still in the binary after dead-stripping |
 
-Only `ios-bare` builds Release, and it is the one that answers the iOS half of the ProGuard
-question: Android ships consumer keep rules because R8 can strip a class reached only from JNI,
-and the Swift equivalent is a symbol reached only from Expo's generated module registry. Release
-is where the linker's dead-stripping runs, so a Debug build would never have shown it.
+`android-expo` and `ios-bare` build Release, and between them they answer the ProGuard question.
+Android ships consumer keep rules because R8 can strip or rename a class that MediaPipe looks up by
+name, which once left release builds with no detection at all. The Swift equivalent is a symbol
+reached only from Expo's generated module registry, which the linker's dead-stripping can remove. A
+Debug build would never have shown either.
 
 The device sweep runs by hand before a release rather than in CI, since it needs a camera a
 runner does not have.

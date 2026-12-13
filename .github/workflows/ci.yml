@@ -188,12 +188,22 @@ jobs:
       - name: Assert the APK carries every ABI and exactly one model
         working-directory: example/expo
         run: |
-          apk=$(find android/app/build/outputs/apk -name '*.apk' | head -1)
+          apk=$(find android/app/build/outputs/apk/debug -name '*.apk' | head -1)
           for abi in arm64-v8a armeabi-v7a x86 x86_64; do
             unzip -l "$apk" | grep -q "lib/$abi/libmediapipe_tasks_jni.so" \
               || { echo "missing $abi"; exit 1; }
           done
           test "$(unzip -l "$apk" | grep -c '\.task$')" -eq 1
+
+      # Expo SDK 58 shrinks release builds by default, and a class R8 renames only fails at runtime.
+      - name: Build a shrunk release and assert R8 kept what MediaPipe finds by name
+        working-directory: example/expo/android
+        run: |
+          ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+          for class in com.google.common.flogger.FluentLogger com.google.mediapipe.framework.Graph; do
+            grep -qF "$class -> $class:" app/build/outputs/mapping/release/mapping.txt \
+              || { echo "::error::R8 renamed or removed $class"; exit 1; }
+          done
 
   android-bare:
     name: 'Android: build the bare example'

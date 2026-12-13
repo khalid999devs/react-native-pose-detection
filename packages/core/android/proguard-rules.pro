@@ -7,6 +7,11 @@
 -keep class com.google.mediapipe.** { *; }
 -dontwarn com.google.mediapipe.**
 
+# MediaPipe's logger looks for its own class names on the stack, and throws as Graph loads when R8
+# has renamed them, so nothing is ever detected.
+-keep class com.google.common.flogger.** { *; }
+-dontwarn com.google.common.flogger.**
+
 # The protobuf runtime MediaPipe bundles resolves generated message classes by name.
 -keep class com.google.protobuf.** { *; }
 -dontwarn com.google.protobuf.**

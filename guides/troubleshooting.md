@@ -109,6 +109,22 @@ install:
 `fetch-model` prints the same line as a warning. In an Expo app, `npx expo install --fix` brings
 React Native in line with the SDK instead.
 
+## Android detects in debug, but not in a release build
+
+The preview opens, no skeleton ever appears, and `onError` reports `DETECTOR_INIT_FAILED` with
+`com.google.mediapipe.framework.Graph`. That is 0.2.2 or older in a release build shrunk with R8, which
+Expo SDK 58 turns on by default. Update the package; newer versions ship the rule that fixes it.
+
+To stay on an older version, add the rule to `android/app/proguard-rules.pro` yourself:
+
+```text
+-keep class com.google.common.flogger.** { *; }
+```
+
+In an Expo app without a checked-in `android` folder, pass the same line to
+[`expo-build-properties`](https://docs.expo.dev/versions/latest/sdk/build-properties/) as
+`android.extraProguardRules`.
+
 ## iOS build fails
 
 **`Unable to find a specification for ExpoModulesCore`** almost always means the deployment
