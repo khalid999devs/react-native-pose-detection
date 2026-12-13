@@ -281,7 +281,7 @@ export function DiagnosticsScreen({
       };
       try {
         const file = new File(Paths.document, 'diagnostics.json');
-        file.write(JSON.stringify(summary, null, 2));
+        file.writeSync(JSON.stringify(summary, null, 2));
       } catch (problem) {
         log(`could not write the report: ${String(problem)}`);
       }

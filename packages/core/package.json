@@ -38,8 +38,8 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "expo-module build && npm run build:plugin",
-    "clean": "expo-module clean && rm -rf plugin/build",
+    "build": "tsc && npm run build:plugin",
+    "clean": "rm -rf build plugin/build",
     "build:plugin": "tsc -p plugin/tsconfig.json",
     "prepack": "npm run clean && npm run build"
   },
@@ -87,10 +87,9 @@
   },
   "devDependencies": {
     "@types/node": "^26.2.0",
-    "expo": "^57.0.12",
-    "expo-module-scripts": "^56.0.3",
-    "react": "^19.2.3",
-    "react-native": "0.86.2"
+    "expo": "~58.1.3",
+    "react": "19.3.0",
+    "react-native": "0.88.2"
   },
   "engines": {
     "node": ">=22.22.1"

@@ -59,7 +59,7 @@ function encode(
 
     const values = [
       ...frame.landmarks,
-      ...(world ? frame.worldLandmarks ?? [] : []),
+      ...(world ? (frame.worldLandmarks ?? []) : []),
       ...(frame.angles ?? []),
       ...frame.centerOfMass,
       ...frame.velocity,

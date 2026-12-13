@@ -34,11 +34,7 @@ export default function App() {
     <SafeAreaProvider>
       <View style={styles.root}>
         {/* Dark glyphs on the light screens, light ones over the camera. */}
-        <StatusBar
-          barStyle={live ? 'light-content' : 'dark-content'}
-          backgroundColor="transparent"
-          translucent
-        />
+        <StatusBar barStyle={live ? 'light-content' : 'dark-content'} />
 
         {tab === 'home' ? (
           <HomeScreen

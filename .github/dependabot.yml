@@ -30,7 +30,6 @@ updates:
       # Peer-satisfying devDependencies. These must match a combination that
       # has been tested on device; bumping them blind breaks the example app.
       - dependency-name: 'expo'
-      - dependency-name: 'expo-module-scripts'
       - dependency-name: 'react'
       - dependency-name: 'react-native'
 

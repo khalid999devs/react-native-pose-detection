@@ -220,8 +220,8 @@ export function LiveScreen({ onClose }: { onClose: () => void }) {
           smoothing === 'on'
             ? { minCutoff: Number(minCutoff), beta: Number(beta) }
             : smoothing === 'auto'
-            ? 'auto'
-            : false
+              ? 'auto'
+              : false
         }
         data={{ mode: dataMode }}
         onPose={dataMode === 'throttled' || dataMode === 'live' ? countFrame : undefined}

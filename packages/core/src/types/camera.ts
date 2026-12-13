@@ -25,14 +25,7 @@ export type Profile = 'auto' | 'efficient' | 'balanced' | 'quality' | 'unrestric
  * ceiling, `thermal`, `lowPower`, `idle` (nobody in frame), `paused` (camera or detection off).
  */
 export type LimitedBy =
-  | 'camera'
-  | 'device'
-  | 'target'
-  | 'profile'
-  | 'thermal'
-  | 'lowPower'
-  | 'idle'
-  | 'paused';
+  'camera' | 'device' | 'target' | 'profile' | 'thermal' | 'lowPower' | 'idle' | 'paused';
 
 /** The heat the governor acts on: it rises at once and cools only once the lower state has held. */
 export type ThermalState = 'nominal' | 'fair' | 'serious' | 'critical';

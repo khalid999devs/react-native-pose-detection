@@ -496,8 +496,11 @@ async function doctorCommand(): Promise<number> {
       manifest === null
         ? skip('android.permission.CAMERA', 'no AndroidManifest.xml, run prebuild first')
         : manifest.includes('android.permission.CAMERA')
-        ? pass('android.permission.CAMERA', 'AndroidManifest.xml')
-        : pass('android.permission.CAMERA', 'merged in from this package, not in the app manifest'),
+          ? pass('android.permission.CAMERA', 'AndroidManifest.xml')
+          : pass(
+              'android.permission.CAMERA',
+              'merged in from this package, not in the app manifest',
+            ),
     );
   }
 
@@ -507,8 +510,8 @@ async function doctorCommand(): Promise<number> {
       plist === null
         ? skip('NSCameraUsageDescription', 'no Info.plist, run prebuild first')
         : plist.includes('NSCameraUsageDescription')
-        ? pass('NSCameraUsageDescription', 'Info.plist')
-        : fail('NSCameraUsageDescription', 'missing from Info.plist'),
+          ? pass('NSCameraUsageDescription', 'Info.plist')
+          : fail('NSCameraUsageDescription', 'missing from Info.plist'),
     );
   }
 

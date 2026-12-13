@@ -55,6 +55,7 @@ isometrics
 jank
 janky
 jsbundle
+katex
 knip
 kotlin
 ktlint

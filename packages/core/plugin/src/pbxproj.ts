@@ -30,9 +30,7 @@ function findModelReferences(project: XcodeProject): string[] {
 /** `getFirstTarget` is index 0 with no product-type check, so it is only the fallback. */
 function applicationTargetUuid(project: XcodeProject): string {
   const application = project.getTarget('com.apple.product-type.application') as
-    | { uuid?: string }
-    | null
-    | undefined;
+    { uuid?: string } | null | undefined;
 
   return application?.uuid ?? project.getFirstTarget().uuid;
 }
