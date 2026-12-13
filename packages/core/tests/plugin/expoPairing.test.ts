@@ -46,6 +46,17 @@ test('an SDK built for the installed React Native passes, whatever the patch', a
   assert.equal(check.detail, 'expo 57 with react-native 0.86.2');
 });
 
+test('SDK 58 on React Native 0.88 passes, and an SDK 57 left behind by the upgrade names 58', async () => {
+  const paired = await checkExpoMatchesReactNative(
+    project({ reactNative: '0.88.2', expo: '58.1.3', bundledReactNative: '0.88.2' }),
+  );
+  assert.equal(paired.status, 'pass');
+  const left = await checkExpoMatchesReactNative(
+    project({ reactNative: '0.88.2', expo: '57.0.34', bundledReactNative: '0.86.3' }),
+  );
+  assert.equal(left.detail, 'expo 57 is built for React Native 0.86, found 0.88.2: npm i expo@58');
+});
+
 test('an SDK built for another React Native fails and names the one to install', async () => {
   const check = await checkExpoMatchesReactNative(
     project({ reactNative: '0.85.3', expo: '57.0.25', bundledReactNative: '0.86.3' }),
@@ -62,14 +73,14 @@ test('a React Native newer than the table fails, naming the newest pair without 
   assert.equal(
     check.detail,
     'expo 57 is built for React Native 0.86, found 0.87.1: install the Expo SDK built for React ' +
-      'Native 0.87 if there is one, or use React Native 0.86 with npm i expo@57',
+      'Native 0.87 if there is one, or use React Native 0.88 with npm i expo@58',
   );
 });
 
 test('a missing expo on a React Native newer than the table names the newest pair', async () => {
   const check = await checkExpoMatchesReactNative(project({ reactNative: '0.87.1' }));
   assert.equal(check.status, 'fail');
-  assert.match(check.detail, /or use React Native 0\.86 with npm i expo@57$/);
+  assert.match(check.detail, /or use React Native 0\.88 with npm i expo@58$/);
 });
 
 test('a React Native older than the package supports fails, even with its own SDK', async () => {

@@ -4,6 +4,31 @@ All notable changes to this package are documented here. Versions follow
 [semantic versioning](https://semver.org), and every published version is an annotated `v*` tag
 on the commit that was published.
 
+## Unreleased
+
+Expo SDK 58 and React Native 0.88 support. The iOS and Android code is the same as in 0.2.2, and so
+is the API, so nothing changes in an app that stays on SDK 56 or 57.
+
+### Upgrading
+
+**From 0.2.x:** nothing to change. You don't have to move to SDK 58 to take this version.
+
+**Moving your app to SDK 58:** upgrade Expo and React Native together, as you would without this
+package, then run `npx react-native-pose-detection doctor`. A bare app also needs Kotlin 2.2 or
+newer in `android/build.gradle`, which Expo SDK 58 requires.
+
+### Changed
+
+- `doctor` and `fetch-model` know the React Native 0.88 and Expo SDK 58 pair, and suggest it on a React
+  Native that no Expo SDK is built for, such as 0.87.
+- The installation guide: `npx install-expo-modules@latest` now wires bare apps on React Native 0.85,
+  0.86 and 0.88, so the manual steps are a fallback.
+
+### Security
+
+- Every open advisory in the development tooling is fixed: 71 on GitHub, none of which reached the
+  published package. It still installs no dependencies of its own.
+
 ## 0.2.2
 
 Clearer setup for bare React Native apps and a `doctor` fix for React Native 0.87. Same native

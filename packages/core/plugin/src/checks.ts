@@ -10,7 +10,11 @@ export const fail = (label: string, detail: string): Check => ({ status: 'fail',
 export const skip = (label: string, detail: string): Check => ({ status: 'skip', label, detail });
 
 /** The SDK each supported React Native pairs with, to name the fix; a newer one gets the newest pair. */
-const EXPO_SDK_FOR_REACT_NATIVE: Readonly<Record<string, string>> = { '0.85': '56', '0.86': '57' };
+const EXPO_SDK_FOR_REACT_NATIVE: Readonly<Record<string, string>> = {
+  '0.85': '56',
+  '0.86': '57',
+  '0.88': '58',
+};
 
 // The floor is the SDK whose NativeArrayBuffer the native code returns frames through.
 const MIN_REACT_NATIVE = '0.85';
