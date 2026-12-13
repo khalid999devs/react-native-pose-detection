@@ -7,7 +7,7 @@ run on an iPhone and on an Android phone: the sweep in `scripts/device-diagnosti
 
 ## Upgrades
 
-- [ ] **UP-1 · P1 · MediaPipe 0.10.35 to 1.0.0 on both platforms.**
+- [ ] **UP-1 · P1 · [#22](https://github.com/khalid999devs/react-native-pose-detection/issues/22) · MediaPipe 0.10.35 to 1.x on both platforms.**
   - **Why:** 1.0.0 came out on 2026-07-28, on Google Maven (`com.google.mediapipe:tasks-vision`) and
     CocoaPods (`MediaPipeTasksVision`). [ADR 0007](../adr/0007-pin-mediapipe-0-10-35.md) pinned
     0.10.35 two weeks later and does not mention it.
@@ -18,6 +18,8 @@ run on an iPhone and on an Android phone: the sweep in `scripts/device-diagnosti
     - a data race on `GlContext::profiling_helper_` is fixed.
 
     It also updates Abseil and drops the LLM inference engine from the mobile builds.
+  - **Which version:** as of 2026-12-14 Google Maven has up to 1.3.0 and CocoaPods up to 1.0.1. Both
+    platforms run the same engine version, so it is the newest one that both have.
   - **Where:** [build.gradle:29](../../packages/core/android/build.gradle#L29),
     [ReactNativePoseDetection.podspec:25](../../packages/core/ios/ReactNativePoseDetection.podspec#L25),
     and the reason for the pin in [.github/dependabot.yml](../../.github/dependabot.yml).
@@ -39,13 +41,7 @@ run on an iPhone and on an Android phone: the sweep in `scripts/device-diagnosti
     transitively imported JSpecify type annotations". Nothing changes at runtime.
   - **Where:** `cameraxVersion` in [build.gradle:31](../../packages/core/android/build.gradle#L31).
   - Ships with UP-1, so one device run covers both.
-- [ ] **UP-3 · P2 · The example apps on the newest Expo 57 patch.**
-  - Both examples are on `expo` 57.0.12, and 57.0.25 is the newest as of 2026-09-28. Run
-    `npx expo install --fix` in each, keeping React Native on the SDK's pairing, 0.86.
-  - This changes the native runtime the examples run, so run the device sweep again. Then check
-    the dev-only advisories (SEC-1 in [waiting.md](./waiting.md)).
-
-- [ ] **IOS-1 · P3 · iOS: move file jobs to AVFoundation's async asset loading.**
+- [ ] **IOS-1 · P3 · [#26](https://github.com/khalid999devs/react-native-pose-detection/issues/26) · iOS: move file jobs to AVFoundation's async asset loading.**
   - **Today:** the synchronous track and duration reads that iOS 16 deprecated, each one warning,
     all kept in [AssetCompat.swift](../../packages/core/ios/AssetCompat.swift). Since 0.2.2 the
     podspec declares iOS 16.4, so the async `load(_:)` and `loadTracks(withMediaType:)` replacements
@@ -71,7 +67,7 @@ run on an iPhone and on an Android phone: the sweep in `scripts/device-diagnosti
     on the first movement.
   - **Why it waits:** the idle search already slows down when nobody is in frame. Measure
     `efficient` on a phone before adding a second slowdown.
-- [ ] **IDEA-7 · P2 · Draw the Android overlay on its own surface.**
+- [ ] **IDEA-7 · P2 · [#25](https://github.com/khalid999devs/react-native-pose-detection/issues/25) · Draw the Android overlay on its own surface.**
   - **Why:** each overlay redraw costs about 5 ms of RenderThread time. It also slows inference by
     about 9 ms a frame, because the window's GPU composition competes with the model.
   - **Measured on a Redmi Note 12,** detection p50 after warm-up:
@@ -102,7 +98,7 @@ Assumptions in the code that nobody has measured yet.
 - [ ] **INV-3 · Android: what CameraX's RGBA conversion costs for frames the pacing drops.** It
   matters most at idle. If the cost is significant, switch to YUV output and convert only the
   frames that run.
-- [ ] **INV-4 · The RAM each device reports.** The `auto` preview opens at 1080p when the device
+- [ ] **INV-4 · [#33](https://github.com/khalid999devs/react-native-pose-detection/issues/33) · The RAM each device reports.** The `auto` preview opens at 1080p when the device
   reports at least 5.5 GiB of RAM, and at 720p otherwise. Check that phones sold as 6 GB clear
   that threshold.
 - [ ] **INV-6 · File jobs on the GPU in VIDEO mode, on both platforms.** Since 0.2.0, photo and
@@ -111,5 +107,5 @@ Assumptions in the code that nobody has measured yet.
 - [ ] **INV-8 · Thermal simulation.** Check that every step of the heat ladder fires and recovers.
 - [ ] **INV-9 · Real app size.** Measure a release archive with and without the package, per model
   and per platform, and replace the iOS estimates in `guides/performance.md`.
-- [ ] **INV-10 · Frame rates on three or four more phones,** from low end to high end, beyond the
+- [ ] **INV-10 · [#33](https://github.com/khalid999devs/react-native-pose-detection/issues/33) · Frame rates on three or four more phones,** from low end to high end, beyond the
   iPhone 15 and the Redmi Note 12.

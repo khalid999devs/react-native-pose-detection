@@ -13,12 +13,16 @@ says what to change, where, and how it is checked. Work that is merged and not y
 | [features.md](./features.md) | New capabilities and new API | 0.3.0 and later |
 | [waiting.md](./waiting.md) | Items blocked on Expo, React Native, GitHub or another project | when that project moves |
 
-**Good first pull requests:** CI-1, CI-4, EX-8 and EX-10, all in [next-patch.md](./next-patch.md).
+**Looking for somewhere to start?** The
+[open issues](https://github.com/khalid999devs/react-native-pose-detection/issues) carry the items
+that are ready to pick up, and
+[good first issue](https://github.com/khalid999devs/react-native-pose-detection/issues?q=is%3Aopen+label%3A%22good+first+issue%22)
+marks the small ones.
 
 ## Picking an item
 
-- **Claim it first.** Open an issue or a draft pull request with the item's ID, such as `PKG-1`,
-  so that two people don't do the same work. Put the ID in the pull request's description too.
+- **Claim it first.** Comment on the item's issue. If it has none, open one or a draft pull request
+  with its ID, such as `CI-1`, so that two people don't do the same work. Put the ID in the pull request's description too.
 - **Follow the contributor rules.** Branches, commits, and what must pass are in
   [contributing](../contributing.md). Run `npm run check` before you push.
 - **Native changes need a device.** Changes to Kotlin, Swift or a native dependency must pass on an

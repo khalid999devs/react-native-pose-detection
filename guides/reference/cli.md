@@ -70,7 +70,7 @@ npx react-native-pose-detection doctor
 Checks the things that actually break:
 
 ```text
-› ✓ Expo SDK for React Native   expo 57 with react-native 0.86.2
+› ✓ Expo SDK for React Native   expo 58 with react-native 0.88.2
 › ✓ model installed             android/app/src/main/assets/pose_landmarker_full.task
 › ✓ SHA-256 matches manifest    pose_landmarker_full.task
 › ✓ model installed             ios/MyApp/Resources/pose_landmarker_full.task
@@ -94,11 +94,11 @@ The summary line appears only when something failed. A clean run prints the chec
 `Expo SDK for React Native` comes first. Each Expo SDK is built against one React Native, which
 its `expo` package names, and npm installs any pairing, since `expo` accepts any React Native:
 `expo@57` on React Native 0.85 installs cleanly and then fails to compile for Android. The check
-compares minor versions. A mismatch is a `✗` naming the SDK to install, `npm i expo@56` for
-React Native 0.85 and `npm i expo@57` for 0.86, and so is a missing `expo`, since it is what links
-this package. A newer React Native gets the newest pair instead, since Expo skips some versions:
-on 0.87, which has no SDK, the fix is React Native 0.86 with `npm i expo@57`. So is a version below what this package needs, React Native 0.85 and Expo SDK 56,
-which yarn, pnpm and `--legacy-peer-deps` install over with only a warning. With no
+compares minor versions. A mismatch is a `✗` naming the SDK to install: `npm i expo@56` for
+React Native 0.85, `npm i expo@57` for 0.86 and `npm i expo@58` for 0.88. A missing `expo` is a `✗`
+too, since it is what links this package. Expo skips some React Native versions: on 0.87, which has
+no SDK, the fix names the newest pair, React Native 0.88 with `npm i expo@58`. A version below what
+this package needs, React Native 0.85 and Expo SDK 56, is also a `✗`, which yarn, pnpm and `--legacy-peer-deps` install over with only a warning. With no
 `react-native` installed, or an `expo` that names no React Native, there is nothing to compare,
 and that is a `–`.
 

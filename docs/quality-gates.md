@@ -75,29 +75,28 @@ public API by accident.
 
 | Gate | Command | Protects against |
 | --- | --- | --- |
-| Zero runtime deps | `npm run audit:deps` | a dependency reaching a consumer's app at all |
-| npm audit (dev) | `npm run audit:dev` | build-chain vulnerabilities at critical |
-| License check | `npm run audit:license` | copyleft contamination |
+| Zero runtime deps | `npm run audit:deps` | a dependency, or its license, reaching a consumer's app at all |
+| npm audit (dev) | `npm run audit:dev` | build-chain vulnerabilities at critical, on `main` |
 | CodeQL | `.github/workflows/codeql.yml` | static analysis on JavaScript and TypeScript, when they change and weekly |
 | Dependabot | `.github/dependabot.yml` | security advisories, and GitHub Actions whose tag moved or was yanked |
 
 `audit:deps` asserts that `react-native-pose-detection` declares no `dependencies`, which is the
 whole of what a consumer installs. It does not run `npm audit --omit=dev`: since the example apps
 exist, that walks Expo's build tooling, and reporting prebuild-time advisories under a
-consumer-facing gate describes risk nobody carries. Dev-chain advisories are gated separately at
-`critical`, because "fixing" them usually means downgrading React Native, which is worse than the
-advisory. The moment a runtime dependency is added, `audit:deps` fails and says to audit it
-properly.
+consumer-facing gate describes risk nobody carries. Dev-chain advisories are gated separately,
+at `critical` and only on `main`: a new advisory is nothing a contributor's pull request caused or can
+fix, so it must not block one. The tree has been at zero since December 2026, and the aim is to keep it
+there.
 
-The license allowlist is `MIT · Apache-2.0 · BSD-2/3 · ISC · 0BSD · Unlicense · CC0`.
-This is not ceremony: pose estimation is full of AGPL-3.0 models and toolkits, Ultralytics
-YOLO-pose among them. And a single AGPL dependency would make this package unusable in the
-closed-source apps it is built for.
+**When an advisory appears:** run `npm update` first, then look at what pulls the package in. A tool
+that brings in hundreds of packages to do one small job is better removed than patched. `overrides`
+in the root `package.json` is the last resort, for a tool whose own range lags behind the fix; scope
+it to that tool, check that the tool still runs, and drop it once the range catches up.
 
-`audit:license` runs `scripts/no-runtime-deps.sh` first, then scans from `packages/core` rather
-than from the repository root. The root's production tree is the two example apps, which no
-consumer installs; the package's is what ships. `license-checker` prints an error and still exits
-0 on an empty tree, which once made this gate one that could never fail.
+The moment a runtime dependency is added, `audit:deps` fails. Check its license as well as its
+advisories: MIT, Apache-2.0, BSD, ISC, 0BSD, Unlicense and CC0 are fine. Pose estimation is full of
+AGPL-3.0 models and toolkits, Ultralytics YOLO-pose among them, and a single AGPL dependency would
+make this package unusable in the closed-source apps it is built for.
 
 ### Dependabot policy
 
@@ -106,7 +105,7 @@ consumer installs; the package's is what ships. `license-checker` prints an erro
 | npm: `open-pull-requests-limit: 0` | Routine version PRs are off. The toolchain was brought current in August 2026 and there is no release cadence yet, so a monthly batch of bumps would be noise nobody triages |
 | GitHub Actions: monthly, up to 5 | Actions are pinned to commit SHAs, so an update PR is the only way a moved tag or a yanked action ever reaches a reviewer |
 | `typescript` majors ignored | `typescript-eslint` peers on `typescript <6.1.0`, so a 7.x bump breaks linting |
-| `expo`, `expo-module-scripts`, `react`, `react-native` ignored | Peer-satisfying devDependencies that must match a combination tested on device |
+| `expo`, `react`, `react-native` ignored | Peer-satisfying devDependencies that must match a combination tested on device |
 | MediaPipe ignored | Pinned: see [ADR 0007](./adr/0007-pin-mediapipe-0-10-35.md) |
 
 **Security advisories are unaffected by the zero limit.** They come from the security alerts
@@ -169,7 +168,7 @@ site have workflows of their own.
 | `kotlin` | ubuntu | ktlint over `packages/core/android` |
 | `swift` | macOS | `swiftlint lint --strict`, and the engine suite with `swift test` |
 | `package` | ubuntu, Node 22.22.1 **and** 24 | `check:package`, the tarball guard, and a smoke test of the packed CLI |
-| `security` | ubuntu | `audit:deps`, `audit:license`, `audit:dev` |
+| `security` | ubuntu | `audit:deps`, `audit:dev` |
 | `android-expo` | ubuntu | Prebuilds `example/expo`, asserts the plugin wrote the model and the camera permission, builds the APK, asserts four ABIs and one model |
 | `android-bare` | ubuntu | Installs the model into `example/bare` with the CLI, runs `doctor`, asserts the CLI left the Xcode project unchanged, runs the JUnit suite, builds the APK, asserts four ABIs, one model, and that the module was autolinked |
 | `ios-expo` | macOS | Prebuilds `example/expo`, `pod install`, simulator build, asserts the plugin registered the model in the target and that exactly one reached the app bundle |

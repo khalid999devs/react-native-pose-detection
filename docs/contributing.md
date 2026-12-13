@@ -33,9 +33,10 @@ npx react-native-pose-detection doctor
 A **physical device is required** for anything touching the camera. Simulators have no camera and
 MediaPipe's GPU delegate behaves differently there.
 
-**React Native is pinned to 0.86.2**, the version Expo SDK 57 ships. 0.87 raises the Android
-Gradle Plugin to 9.2.1, which requires Gradle 9.4.1, which ships a Kotlin standard library newer
-than Expo's own autolinking plugin can read. The Android build does not survive that chain.
+**React Native is pinned to 0.88.2**, the version Expo SDK 58 ships. The package itself supports
+Expo SDK 56 and later, so native code may only call Expo APIs that exist on all of them. The
+[compatibility workflow](../.github/workflows/compat.yml) builds it into fresh SDK 56 and 57 apps
+whenever native code changes.
 
 ## Layout
 

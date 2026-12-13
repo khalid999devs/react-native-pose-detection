@@ -83,11 +83,8 @@ someone actually needs the backport.
 ## Publishing
 
 ```bash
-CI=1 npm publish -w react-native-pose-detection --tag next
+npm publish -w react-native-pose-detection --tag next
 ```
-
-`CI=1` matters in a terminal: `prepack` runs `expo-module build`, which starts the TypeScript
-compiler in watch mode when it sees a TTY, and the publish never finishes.
 
 Never publish straight to `latest`. The install path is the thing most likely to break, and
 it can't be tested from inside this repo. While a version is only on `next`, its GitHub release

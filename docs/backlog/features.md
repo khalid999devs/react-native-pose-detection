@@ -28,7 +28,7 @@ that settles its shape before any code is written. [ADRs](../adr/README.md) reco
     - `cameraFps` is no longer a constant in the governor.
 
     `live` data mode doubles its crossings at 60. Triggers and velocity are already time-based.
-- [ ] **FEAT-1 · P2 · A VisionCamera frame-processor adapter.**
+- [ ] **FEAT-1 · P2 · [#23](https://github.com/khalid999devs/react-native-pose-detection/issues/23) · A VisionCamera frame-processor adapter.**
   - An extra entry point, not a replacement
     ([ADR 0001](../adr/0001-own-camera-not-visioncamera.md)). Apps that already use VisionCamera
     cannot adopt this package until it exists, because running two capture sessions on one
@@ -43,7 +43,7 @@ that settles its shape before any code is written. [ADRs](../adr/README.md) reco
 
 ## Later (P3)
 
-- [ ] **IDEA-1 · `model: 'auto'`.**
+- [ ] **IDEA-1 · [#24](https://github.com/khalid999devs/react-native-pose-detection/issues/24) · `model: 'auto'`.**
   - Install both the lite and full models, and switch to lite when full's p50 is over 40 ms. It
     costs about 5.5 MB of app size.
   - On a Redmi Note 12 tracking a person, full takes 89 ms a frame on the GPU and 122 ms on the CPU,

@@ -122,8 +122,8 @@ app target still at React Native's 15.1 while the Podfile says 16.4. Raise **Gen
 Deployments** on the app target to 16.4; `npx react-native-pose-detection doctor` checks it.
 
 **A Swift compile error inside `expo-modules-jsi` or `expo-modules-core`** is a toolchain that is
-too old, not anything in this package. Expo SDK 57 ships `ExpoModulesCore` precompiled with Swift
-6.3.1, and an older compiler rejects it; the errors it produces while falling back to Expo's
+too old, not anything in this package. Expo SDK 57 and later ship `ExpoModulesCore` precompiled with
+Swift 6.3, and an older compiler rejects it; the errors it produces while falling back to Expo's
 sources (`abs` ambiguous under C++ interop, `sending 'emitter' risks causing data races`) name the
 symptom rather than the cause. Xcode 26.6 or newer builds it.
 

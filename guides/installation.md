@@ -44,7 +44,7 @@ Full plugin options: [config plugin reference](./reference/config-plugin.md).
 ## Bare React Native
 
 ```bash
-npm i react-native-pose-detection expo@56   # expo@57 on React Native 0.86
+npm i react-native-pose-detection expo@58   # React Native 0.88; expo@57 on 0.86, expo@56 on 0.85
 npx react-native-pose-detection fetch-model full
 cd ios && pod install                       # after the wiring below
 ```
@@ -54,7 +54,8 @@ the Expo Modules API, and that API's autolinking is what finds the native module
 `expo` package for autolinking. You do not need the config plugin, `app.json`, or prebuild.
 
 [Each Expo SDK is built against one React Native](https://docs.expo.dev/versions/latest/#each-expo-sdk-version-depends-on-a-react-native-version),
-so take the one that matches yours: `expo@56` for React Native 0.85 and `expo@57` for 0.86. npm
+so take the one that matches yours: `expo@56` for React Native 0.85, `expo@57` for 0.86 and
+`expo@58` for 0.88. All three are supported, so there is no need to upgrade React Native first. npm
 cannot catch a mismatch, since `expo` accepts any React Native, and a mismatch shows up later:
 `expo@57` on React Native 0.85 fails to compile for Android. So `fetch-model` warns about one and
 installs anyway, and `doctor` fails on it, both naming the version to install.
@@ -84,11 +85,26 @@ install it anyway, and `doctor` then fails on the version, see
 
 ### Wiring Expo modules into an existing app
 
-On React Native 0.85, `npx install-expo-modules@latest` makes every edit below for you: it adds
-`expo@56`, raises iOS to 16.4 in both places and wires both native projects. Its version 0.16.0
-knows Expo SDKs up to 56, so on React Native 0.86 it stops with
-`Unable to find compatible Expo SDK version`, and the edits are yours to make. A working copy of
-all of them is [`example/bare`](../example/bare), which CI builds on every push that changes code.
+`npx install-expo-modules@latest` makes the edits below for you: it adds the `expo` that matches your
+React Native, raises iOS to 16.4 in both places and wires both native projects. On a React Native
+with no Expo SDK, such as 0.87, it stops with `Unable to find compatible Expo SDK version`. Two
+things to check after it, as of version 0.18.3:
+
+- **Android release builds.** If `assembleRelease` stops at `createBundleReleaseJsAndAssets` with
+  "uses this output of task", change the `cliFile` line it added to `android/app/build.gradle`, so
+  that it finds Expo's CLI wherever npm put it:
+
+  ```groovy
+  cliFile = new File(["node", "--print", "require.resolve('@expo/cli', { paths: [require.resolve('expo/package.json')] })"].execute(null, rootDir).text.trim())
+  ```
+
+- **iOS on React Native 0.88.** A new app from the React Native CLI starts from `SceneDelegate.swift`,
+  which the installer does not convert yet. Create the app from Expo's bare template instead, as
+  above. An app upgraded from an older version, with no `SceneDelegate.swift`, is not affected.
+
+To make the edits by hand, or to check what the installer did, follow the rest of this section. A
+working copy of all of them is [`example/bare`](../example/bare), which CI builds on every push that
+changes code.
 
 `android/settings.gradle`, above `include ':app'`, merged into the `pluginManagement`, `plugins`
 and `extensions.configure` blocks the template already has rather than added beside them:
@@ -167,8 +183,8 @@ And on the app target in Xcode, **General → Minimum Deployments**, which is
 `doctor` checks this one.
 
 A bare app also needs Expo's autolinking in its `Podfile`, the counterpart of
-`expo-autolinking-settings` in `settings.gradle`. `install-expo-modules` writes it for you on
-React Native 0.85; on 0.86, add it by hand:
+`expo-autolinking-settings` in `settings.gradle`. `install-expo-modules` writes it for
+you; by hand it is:
 
 ```ruby
 require File.join(

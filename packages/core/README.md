@@ -39,6 +39,15 @@ until you ask.
 | --- | --- | --- | --- | --- |
 | 0.2.x | 56 and later | 0.85 and later | 16.4 | 7.0 (API 24) |
 
+Each Expo SDK is built for one React Native. These pairs are built and tested, and you can stay on
+the one you have:
+
+| Expo SDK | React Native |
+| --- | --- |
+| 58 | 0.88 |
+| 57 | 0.86 |
+| 56 | 0.85 |
+
 Expo Go cannot load native code, so use a
 [development build](https://docs.expo.dev/develop/development-builds/introduction/). The
 JavaScript is about 70 KB.
@@ -84,7 +93,7 @@ Expo Go is not supported: this package contains native code, so use a developmen
 ### Bare React Native
 
 ```bash
-npm i react-native-pose-detection expo@56   # expo@57 on React Native 0.86
+npm i react-native-pose-detection expo@58   # React Native 0.88; expo@57 on 0.86, expo@56 on 0.85
 npx react-native-pose-detection fetch-model full
 ```
 
@@ -92,7 +101,8 @@ npx react-native-pose-detection fetch-model full
 app. [Each Expo SDK is built for one React Native](https://docs.expo.dev/versions/latest/#each-expo-sdk-version-depends-on-a-react-native-version),
 hence the pinned version. **If your app already has `expo`, install the package alone**: a
 version named in the command replaces the one you have. An app that does not use Expo modules yet
-wires that autolinking into its native projects once:
+wires that autolinking into its native projects once, mostly with
+`npx install-expo-modules@latest`:
 [the steps](https://khalid999devs.github.io/react-native-pose-detection/installation#wiring-expo-modules-into-an-existing-app).
 If your app uses other Expo packages too, `npx expo install --check` checks each of them against
 your SDK; `doctor` only compares `expo` with React Native.
