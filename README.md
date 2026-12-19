@@ -2,7 +2,7 @@
 
 # react-native-pose-detection
 
-**Real-time human pose detection for React Native and Expo.**
+**Real-time React Native pose detection for Expo and bare React Native.**
 
 33 body landmarks per frame, detected and drawn entirely in the native layer, powered by
 MediaPipe. Works in Expo and bare React Native projects alike. Nothing crosses the bridge
@@ -13,7 +13,7 @@ until you ask.
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/khalid999devs/react-native-pose-detection/blob/main/LICENSE)
 ![platforms](https://img.shields.io/badge/platforms-iOS%20%7C%20Android-black)
 
-[Installation](#installation) · [Quick start](#quick-start) · [Do more](#do-more) · [API](#the-whole-surface-at-a-glance) · [Example](https://github.com/khalid999devs/react-native-pose-detection/tree/main/example) · [Docs](https://khalid999devs.github.io/react-native-pose-detection/)
+[npm](https://www.npmjs.com/package/react-native-pose-detection) · [GitHub](https://github.com/khalid999devs/react-native-pose-detection) · [Installation](#installation) · [Quick start](#quick-start) · [Do more](#do-more) · [API](#the-whole-surface-at-a-glance) · [Example](https://github.com/khalid999devs/react-native-pose-detection/tree/main/example) · [Docs](https://khalid999devs.github.io/react-native-pose-detection/)
 
 ![React Native pose detection: a video frame with the skeleton painted in](https://raw.githubusercontent.com/khalid999devs/react-native-pose-detection/main/ss/export-frame.png)
 
@@ -22,6 +22,30 @@ until you ask.
 *Snaps from [the example app](https://github.com/khalid999devs/react-native-pose-detection/tree/main/example)*
 
 </div>
+
+## Get started
+
+For Expo, install the package from
+[npm](https://www.npmjs.com/package/react-native-pose-detection), then follow
+[Installation](#installation) for the config plugin and development build
+(bare React Native is covered there too):
+
+```bash
+npx expo install react-native-pose-detection
+```
+
+Then render the camera. The full [Quick start](#quick-start) is this small:
+
+```tsx
+import { PoseCamera, useCameraPermission } from 'react-native-pose-detection';
+
+export default function App() {
+  const permission = useCameraPermission();
+  if (!permission.granted) return null;
+
+  return <PoseCamera style={{ flex: 1 }} />;
+}
+```
 
 ## Why this one
 
