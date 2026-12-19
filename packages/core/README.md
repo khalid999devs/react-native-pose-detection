@@ -15,6 +15,10 @@ until you ask.
 
 [npm](https://www.npmjs.com/package/react-native-pose-detection) · [GitHub](https://github.com/khalid999devs/react-native-pose-detection) · [Installation](#installation) · [Quick start](#quick-start) · [Do more](#do-more) · [API](#the-whole-surface-at-a-glance) · [Example](https://github.com/khalid999devs/react-native-pose-detection/tree/main/example) · [Docs](https://khalid999devs.github.io/react-native-pose-detection/)
 
+![Pose detection demo GIF](https://github.com/ImAyrix/Pose-Detection/raw/master/Media-Demo/demo.gif)
+
+*Demo GIF from [ImAyrix/Pose-Detection](https://github.com/ImAyrix/Pose-Detection), used under the [MIT License](https://github.com/ImAyrix/Pose-Detection/blob/master/LICENSE) (c) 2022 Abbas Ataei.*
+
 ![React Native pose detection: a video frame with the skeleton painted in](https://raw.githubusercontent.com/khalid999devs/react-native-pose-detection/main/ss/export-frame.png)
 
 <img alt="Live pose detection in a React Native app, the skeleton tracking a person" src="https://raw.githubusercontent.com/khalid999devs/react-native-pose-detection/main/ss/live-camera.png" width="30%" /> <img alt="Pose detection on an uploaded video, with the landmarks painted in" src="https://raw.githubusercontent.com/khalid999devs/react-native-pose-detection/main/ss/studio-video.png" width="30%" /> <img alt="Pose detection on an uploaded photo, with the landmarks painted in" src="https://raw.githubusercontent.com/khalid999devs/react-native-pose-detection/main/ss/studio-photo.png" width="30%" />
