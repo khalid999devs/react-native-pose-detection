@@ -1,0 +1,37 @@
+# Ask the guides
+
+The [documentation site](https://khalid999devs.github.io/react-native-pose-detection/) has a chat that answers from
+the guides. It is built with [AI Connect](https://github.com/tensorpass/aiconnect), so each answer runs on the reader's
+own AI account. The site has no server and pays nothing for it.
+
+## What happens when someone asks
+
+1. The reader's model gets the question and one tool, `search_guides`.
+2. The tool runs in the page. It ranks the sections of `guides/` for the model's words and returns the best five.
+3. The model answers from those sections and ends with a link to the one it used. The link opens that guide beside
+   the chat, and the conversation stays where it is.
+
+A reader with no AI account gets a few free answers a day from TensorPass.
+
+## The files
+
+Everything is in `guides/.vitepress/theme/`.
+
+| File | What it does |
+| --- | --- |
+| `chat.mjs` | The chat's instructions, questions, tool and settings |
+| `search.mjs` | The ranking |
+| `sections.data.mjs` | Splits the guides into sections when the site builds |
+| `AskHero.vue`, `AskButton.vue` | The two ways in, on the home page and on every other page |
+| `pose.mjs`, `PoseFigure.vue` | The figure. Its reps are counted by the rule in the [Triggers guide](../guides/triggers.md) |
+
+The guides themselves stay plain Markdown, so nothing here changes how they read on GitHub.
+
+## Worth knowing
+
+- **The site key is public.** It names the site and works only on its own address and on localhost.
+- **The chat loads on demand.** The page fetches it when the reader reaches for the button. Before that it costs one
+  small script.
+- **Event handlers stay in the guides.** The chat holds back an answer with code such as `onTrigger={...}`, so the
+  instructions ask the model to name the handler and link to the example.
+- **`keepTyping` in `chat.mjs` is a workaround.** Without it, "/" in a question opens the site's own search.
