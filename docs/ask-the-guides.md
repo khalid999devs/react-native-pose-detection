@@ -23,6 +23,7 @@ Everything is in `guides/.vitepress/theme/`.
 | `search.mjs` | The ranking |
 | `sections.data.mjs` | Splits the guides into sections when the site builds |
 | `AskHero.vue`, `AskButton.vue` | The two ways in, on the home page and on every other page |
+| `ask.css`, `panel.css` | The colors the site and the chat share, and the look of the open chat |
 | `pose.mjs`, `PoseFigure.vue` | The figure. Its reps are counted by the rule in the [Triggers guide](../guides/triggers.md) |
 
 The guides themselves stay plain Markdown, so nothing here changes how they read on GitHub.
@@ -30,6 +31,7 @@ The guides themselves stay plain Markdown, so nothing here changes how they read
 ## Worth knowing
 
 - **The site key is public.** It names the site and works only on its own address and on localhost.
+- **`panel.css` names classes of the pinned version.** Open the chat and look at it again when that version goes up.
 - **The chat loads on demand.** The page fetches it when the reader reaches for the button. Before that it costs one
   small script.
 - **Event handlers stay in the guides.** The chat holds back an answer with code such as `onTrigger={...}`, so the

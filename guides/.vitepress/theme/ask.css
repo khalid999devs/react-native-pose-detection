@@ -2,6 +2,9 @@
 :root {
   --ask-night: #0b1220;
   --ask-cyan: #00e5ff;
+  --ask-band: #0b1220;
+  --ask-asked: #0b1220;
+  --ask-link: #0e7490;
 
   --vp-c-brand-1: #0e7490;
   --vp-c-brand-2: #0b6078;
@@ -25,6 +28,10 @@
 }
 
 .dark {
+  --ask-band: #131e31;
+  --ask-asked: #20324f;
+  --ask-link: #5cecff;
+
   --vp-c-bg: #0b1220;
   --vp-c-bg-alt: #080e1a;
   --vp-c-bg-elv: #131e31;
@@ -60,12 +67,8 @@
   overflow: hidden;
   margin-bottom: 40px;
   border-radius: 24px;
-  background: var(--ask-night);
+  background: var(--ask-band);
   color: #eef3f8;
-}
-
-.dark .ask-hero {
-  background: #131e31;
 }
 
 .ask-hero-words {
