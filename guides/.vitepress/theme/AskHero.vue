@@ -63,7 +63,7 @@ onBeforeUnmount(() => {
         @focus="prepareChat"
         @click="openChat"
       >
-        <span>How do I count squats?</span>
+        <span>Ask a question</span>
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
           <path
             d="M12 19V5m-6 6 6-6 6 6"
