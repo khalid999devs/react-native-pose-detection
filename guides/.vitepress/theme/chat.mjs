@@ -21,6 +21,10 @@ const SYSTEM = [
   'Never write an event handler prop inside a tag, such as onTrigger={...}. Show the other props, name the handler in a sentence and say that the guide has the full example.',
 ].join(' ');
 
+// Shown in place of an answer the chat holds back.
+const HELD_BACK =
+  'The chat cannot show this one, often because its code has an event handler such as onTrigger. The guides have the full example, so try the search at the top of the page.';
+
 // Where the guides link to. The chat holds back an answer that links anywhere else.
 const LINK_HOSTS = [
   'khalid999devs.github.io',
@@ -91,6 +95,7 @@ const SEARCH = {
 export const chatOpen = ref(false);
 
 let chat;
+let blocked = false;
 let base = '/';
 let router;
 
@@ -146,7 +151,7 @@ export function mountChat(site) {
     placeholder: 'Ask about setup, camera, triggers',
     system: SYSTEM,
     'tool-labels': JSON.stringify({ [SEARCH.name]: 'Reading the guides' }),
-    guards: JSON.stringify({ allowedLinkHosts: LINK_HOSTS }),
+    guards: JSON.stringify({ allowedLinkHosts: LINK_HOSTS, safeAnswer: HELD_BACK }),
     credit: '',
     'site-key': SITE_KEY,
     'data-elements-src': `${DIST}/aiconnect-elements.js`,
@@ -167,6 +172,9 @@ export function mountChat(site) {
 
   const loader = document.createElement('script');
   loader.src = `${DIST}/aiconnect-loader.js`;
+  loader.addEventListener('error', () => {
+    blocked = true;
+  });
   document.head.append(loader);
 }
 
@@ -179,7 +187,15 @@ export function prepareChat() {
   document.head.append(link);
 }
 
-export function openChat() {
+/** Opens the chat, or the site's own search for a reader whose network or browser blocks the chat's script. */
+export async function openChat() {
+  if (blocked) {
+    document.querySelector('.VPNavBarSearch button')?.click();
+    return;
+  }
+  // Taking the attribute off first lets a press try again after a load that failed.
+  chat.removeAttribute('open');
   chat.setAttribute('open', '');
-  chatOpen.value = true;
+  await customElements.whenDefined(chat.localName);
+  chatOpen.value = chat.hasAttribute('open');
 }
