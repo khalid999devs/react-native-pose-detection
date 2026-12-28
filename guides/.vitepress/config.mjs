@@ -170,7 +170,7 @@ export default {
     nav: [
       { text: 'Get started', link: '/getting-started' },
       { text: 'Reference', link: '/reference/pose-camera' },
-      { text: 'npm', link: 'https://www.npmjs.com/package/react-native-pose-detection' },
+      { component: 'NpmLink' },
     ],
     sidebar: [
       {
