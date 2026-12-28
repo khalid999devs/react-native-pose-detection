@@ -51,6 +51,20 @@ export const BONES = [
   ['eye', 'nose'],
 ];
 
+/** The figure at `t` as an image for a stylesheet, where PoseFigure.vue cannot go. */
+export function drawing(t) {
+  const joints = squat(t);
+  const line = ([a, b]) => `M${joints[a]}L${joints[b]}`;
+  const dots = Object.values(joints).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.6"/>`);
+  const svg = [
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-54 -150 146 162" width="146" height="162">',
+    '<g fill="none" stroke="#00e5ff" stroke-width="3.4" stroke-linecap="round">',
+    `<path d="${BONES.slice(0, 8).map(line).join('')}" transform="translate(8 -4)" opacity=".32"/>`,
+    `<path d="${BONES.map(line).join('')}"/></g><g fill="#00e5ff">${dots.join('')}</g></svg>`,
+  ];
+  return `data:image/svg+xml,${encodeURIComponent(svg.join(''))}`;
+}
+
 export function kneeAngle({ hip, knee, ankle }) {
   const thigh = Math.atan2(hip[1] - knee[1], hip[0] - knee[0]);
   const shin = Math.atan2(ankle[1] - knee[1], ankle[0] - knee[0]);

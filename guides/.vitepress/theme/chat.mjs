@@ -3,6 +3,8 @@
 // is a public one: it names this site and works only on its own address and on localhost.
 
 import { nextTick, ref } from 'vue';
+import panelStyle from './panel.css?inline';
+import { drawing } from './pose.mjs';
 import { searchSections } from './search.mjs';
 
 const DIST = 'https://cdn.jsdelivr.net/npm/@tensorpass/aiconnect-elements@0.1.27/dist';
@@ -147,8 +149,8 @@ export function mountChat(site) {
     variant: 'panel',
     'hide-launcher': '',
     heading: 'Ask the guides',
-    intro: 'What are you building?',
-    placeholder: 'Ask about setup, camera, triggers',
+    intro: 'Ask anything about this library',
+    placeholder: 'Type your question',
     system: SYSTEM,
     'tool-labels': JSON.stringify({ [SEARCH.name]: 'Reading the guides' }),
     guards: JSON.stringify({ allowedLinkHosts: LINK_HOSTS, safeAnswer: HELD_BACK }),
@@ -157,6 +159,7 @@ export function mountChat(site) {
     'data-elements-src': `${DIST}/aiconnect-elements.js`,
   };
   for (const [name, value] of Object.entries(attributes)) chat.setAttribute(name, value);
+  chat.style.setProperty('--ask-figure', `url("${drawing(0.72)}")`);
   chat.tools = tools;
   chat.addEventListener('keydown', keepTyping);
   chat.addEventListener('click', followLink);
@@ -169,6 +172,11 @@ export function mountChat(site) {
   });
   showQuestions(location.pathname);
   document.body.append(chat);
+  customElements.whenDefined(chat.localName).then(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(panelStyle);
+    chat.shadowRoot.adoptedStyleSheets.push(sheet);
+  });
 
   const loader = document.createElement('script');
   loader.src = `${DIST}/aiconnect-loader.js`;
