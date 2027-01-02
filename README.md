@@ -2,7 +2,7 @@
 
 # react-native-pose-detection
 
-**Real-time React Native pose detection for Expo and bare React Native.**
+**Real-time human pose detection for React Native and Expo.**
 
 One component opens the camera, finds 33 body landmarks with MediaPipe and draws the skeleton, all
 in native code. It measures joint angles, counts reps, and reads photos and videos. For Expo SDK 56+
@@ -14,11 +14,7 @@ and bare React Native 0.85+, on iOS and Android. MIT licensed: no account, no AP
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/khalid999devs/react-native-pose-detection/blob/main/LICENSE)
 ![platforms](https://img.shields.io/badge/platforms-iOS%20%7C%20Android-black)
 
-[npm](https://www.npmjs.com/package/react-native-pose-detection) · [GitHub](https://github.com/khalid999devs/react-native-pose-detection) · [Installation](#installation) · [Quick start](#quick-start) · [Do more](#do-more) · [API](#the-whole-surface-at-a-glance) · [Example](https://github.com/khalid999devs/react-native-pose-detection/tree/main/example) · [Docs](https://khalid999devs.github.io/react-native-pose-detection/)
-
-![Pose detection demo GIF](https://github.com/ImAyrix/Pose-Detection/raw/master/Media-Demo/demo.gif)
-
-*Demo GIF from [ImAyrix/Pose-Detection](https://github.com/ImAyrix/Pose-Detection), used under the [MIT License](https://github.com/ImAyrix/Pose-Detection/blob/master/LICENSE) (c) 2022 Abbas Ataei.*
+[Quick start](#quick-start) · [Installation](#installation) · [Do more](#do-more) · [API](#the-whole-surface-at-a-glance) · [Example](https://github.com/khalid999devs/react-native-pose-detection/tree/main/example) · [Docs](https://khalid999devs.github.io/react-native-pose-detection/)
 
 ![React Native pose detection: a video frame with the skeleton painted in](https://raw.githubusercontent.com/khalid999devs/react-native-pose-detection/main/ss/export-frame.png)
 
@@ -28,18 +24,28 @@ and bare React Native 0.85+, on iOS and Android. MIT licensed: no account, no AP
 
 </div>
 
-## Get started
+## Quick start
 
-For Expo, install the package from
-[npm](https://www.npmjs.com/package/react-native-pose-detection), then follow
-[Installation](#installation) for the config plugin and development build
-(bare React Native is covered there too):
+In an Expo app, install the package:
 
 ```bash
 npx expo install react-native-pose-detection
 ```
 
-Then render the camera. The full [Quick start](#quick-start) is this small:
+Add it to the plugins in `app.json`, which brings in the model and the camera permission:
+
+```json
+{ "expo": { "plugins": ["react-native-pose-detection"] } }
+```
+
+Build the app, since Expo Go cannot load native code:
+
+```bash
+npx expo prebuild
+npx expo run:ios   # or run:android
+```
+
+Then render the camera in `App.tsx`:
 
 ```tsx
 import { PoseCamera, useCameraPermission } from 'react-native-pose-detection';
@@ -51,6 +57,9 @@ export default function App() {
   return <PoseCamera style={{ flex: 1 }} />;
 }
 ```
+
+That is a live camera with a tracked skeleton, tuned to the device, zero bridge traffic.
+[Installation](#installation) has the plugin's options and the steps for bare React Native.
 
 ## Why this one
 
@@ -179,23 +188,6 @@ Exactly one ships, whichever you pick. Changing it is one word in the config plu
 On a budget Android phone, ship `lite`: a Redmi Note 12 runs `full` at about 10 fps and `lite`
 at about 15. Sizes and the full trade-off table:
 [app size](https://khalid999devs.github.io/react-native-pose-detection/performance#app-size).
-
-## Quick start
-
-**`App.tsx`**
-
-```tsx
-import { PoseCamera, useCameraPermission } from 'react-native-pose-detection';
-
-export default function App() {
-  const permission = useCameraPermission();
-  if (!permission.granted) return null;
-
-  return <PoseCamera style={{ flex: 1 }} />;
-}
-```
-
-That is a live camera with a tracked skeleton, tuned to the device, zero bridge traffic.
 
 ## Do more
 
