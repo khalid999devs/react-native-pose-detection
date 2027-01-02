@@ -62,6 +62,8 @@ internal class OverlayView(
 
     fun clearPose() {
         synchronized(frameLock) {
+            // An empty room clears on every frame, and each redraw slows inference down.
+            if (!incomingHasPose) return
             incomingHasPose = false
         }
         postInvalidateOnAnimation()

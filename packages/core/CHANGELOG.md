@@ -84,6 +84,7 @@ newer in `android/build.gradle`, which Expo SDK 58 requires.
 - Android 7.0 to 8.1 cannot run MediaPipe's detector, although the guides listed them. The app still
   installs there, and `onError` now says that detection needs Android 9.
 - `lineWidth: 0` and `pointRadius: 0` still drew a thin line and a dot.
+- The overlay is no longer drawn again for every picture while nobody is in the frame.
 - Turning the phone left the preview sideways on some devices, and the closed screen stayed in memory.
 
 #### Photos, videos and `exportPose`
