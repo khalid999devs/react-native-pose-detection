@@ -36,8 +36,10 @@ npm i react-native-pose-detection
 
 ```bash
 npx expo prebuild
-npx expo run:ios       # or run:android
+npx expo run:ios --device       # or run:android --device
 ```
+
+`--device` lets you pick your phone. Use a real one: the iOS Simulator has no camera.
 
 Full plugin options: [config plugin reference](./reference/config-plugin.md).
 

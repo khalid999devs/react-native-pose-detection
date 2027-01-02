@@ -281,9 +281,9 @@ native libraries come to **10.08 MB** for `arm64-v8a`, 7.09 MB for `armeabi-v7a`
 `x86` and 12.48 MB for `x86_64`. The model files are 5.5 MB (`lite`), **8.96 MB** (`full`) and
 29.2 MB (`heavy`).
 
-The native libraries are already compressed and do not shrink again inside the APK, so what is on
-disk is what is downloaded. The model compresses by about a tenth, 8.96 MB down to 8.03 MB for
-`full`, because float16 weights are close to incompressible.
+Inside the APK the native libraries are stored as they are, but they compress to less than half
+for the download: about 4.7 MB for `arm64-v8a`. The model compresses by about a tenth, 8.96 MB
+down to 8.03 MB for `full`, because float16 weights are close to incompressible.
 
 The JavaScript is the part that rounds to nothing: **about 70 KB** of built output, and no
 runtime dependencies to pull in behind it.

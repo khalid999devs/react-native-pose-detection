@@ -34,8 +34,9 @@ Expo: `npx expo install react-native-pose-detection`, then in `app.json`:
 }
 ```
 
-Then `npx expo prebuild` and `npx expo run:ios` or `npx expo run:android`. Run both again after changing
-`model`, which is `lite`, `full` or `heavy`. There is no `model` prop.
+Then `npx expo prebuild` and `npx expo run:ios --device` or `npx expo run:android --device`, on a real
+phone: the iOS Simulator has no camera. Run both again after changing `model`, which is `lite`, `full` or
+`heavy`. There is no `model` prop.
 
 Bare React Native: follow
 <https://khalid999devs.github.io/react-native-pose-detection/installation.md>. In both, check the result

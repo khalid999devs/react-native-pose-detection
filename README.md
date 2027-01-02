@@ -2,7 +2,7 @@
 
 # react-native-pose-detection
 
-**Real-time human pose detection for React Native and Expo.**
+**Real-time human pose detection and estimation for React Native and Expo.**
 
 One component opens the camera, finds 33 body landmarks with MediaPipe and draws the skeleton, all
 in native code. It measures joint angles, counts reps, and reads photos and videos. For Expo SDK 56+
@@ -20,9 +20,18 @@ and bare React Native 0.85+, on iOS and Android. MIT licensed: no account, no AP
 
 <img alt="Live pose detection in a React Native app, the skeleton tracking a person" src="https://raw.githubusercontent.com/khalid999devs/react-native-pose-detection/main/ss/live-camera.png" width="30%" /> <img alt="Pose detection on an uploaded video, with the landmarks painted in" src="https://raw.githubusercontent.com/khalid999devs/react-native-pose-detection/main/ss/studio-video.png" width="30%" /> <img alt="Pose detection on an uploaded photo, with the landmarks painted in" src="https://raw.githubusercontent.com/khalid999devs/react-native-pose-detection/main/ss/studio-photo.png" width="30%" />
 
-*Snaps from [the example app](https://github.com/khalid999devs/react-native-pose-detection/tree/main/example)*
+*Screenshots from [the example app](https://github.com/khalid999devs/react-native-pose-detection/tree/main/example)*
 
 </div>
+
+## Get started
+
+```bash
+npx expo install react-native-pose-detection
+```
+
+Then add the config plugin and build the app, as in [Installation](#installation), which also covers bare
+React Native. The first camera screen is eight lines: [Quick start](#quick-start).
 
 ## Why this one
 
@@ -56,8 +65,8 @@ the one you have:
 | 56 | 0.85 |
 
 There is no web version, and Expo Go cannot load native code, so use a
-[development build](https://docs.expo.dev/develop/development-builds/introduction/). The
-JavaScript is about 70 KB.
+[development build](https://docs.expo.dev/develop/development-builds/introduction/). It runs on
+the New Architecture, and its TypeScript types are included.
 
 ## Installation
 
@@ -90,13 +99,13 @@ In **`app.json`**, add the config plugin:
 
 ```bash
 npx expo prebuild
-npx expo run:ios   # or run:android
+npx expo run:ios --device   # or run:android --device
 ```
 
 The plugin installs the model into both native projects and writes the camera permission into
 `Info.plist` and `AndroidManifest.xml` for you. Nothing downloads at runtime.
 
-Expo Go is not supported: this package contains native code, so use a development build.
+`--device` lets you pick your phone. Use a real one: the iOS Simulator has no camera.
 
 ### Bare React Native
 
@@ -142,14 +151,14 @@ including EAS and release builds:
 
 Exactly one ships, whichever you pick. Changing it is one word in the config plus a rebuild.
 
-| Model | Best for |
-| --- | --- |
-| `lite` | budget devices, the highest frame rates |
-| `full` *(default)* | most apps: the accuracy and cost balance |
-| `heavy` | accuracy-critical work on flagship hardware |
+| Model | Best for | Added to an Android download |
+| --- | --- | --- |
+| `lite` | budget devices, the highest frame rates | about 11 MB |
+| `full` *(default)* | most apps: the accuracy and cost balance | about 14 MB |
+| `heavy` | accuracy-critical work on flagship hardware | about 33 MB |
 
 On a budget Android phone, ship `lite`: a Redmi Note 12 runs `full` at about 10 fps and `lite`
-at about 15. Sizes and the full trade-off table:
+at about 15. These sizes are estimates. iOS sizes and the details:
 [app size](https://khalid999devs.github.io/react-native-pose-detection/performance#app-size).
 
 ## Quick start
@@ -167,7 +176,9 @@ export default function App() {
 }
 ```
 
-That is a live camera with a tracked skeleton, tuned to the device, zero bridge traffic.
+That is a live camera with a tracked skeleton, tuned to the device, zero bridge traffic. If the
+person refuses the camera, this screen stays empty:
+[camera permission](https://khalid999devs.github.io/react-native-pose-detection/reference/permissions) shows how to ask again.
 
 ## Do more
 
@@ -201,7 +212,7 @@ you hear about it once per rep:
 />
 ```
 
-**Paint a photo or video** into a full-quality copy, without slowing the live camera:
+**Paint the skeleton into a photo or video**, as a new file, without slowing the live camera:
 
 ```ts
 import { exportPose } from 'react-native-pose-detection';
@@ -393,13 +404,14 @@ Every guide is also on the searchable **[documentation site](https://khalid999de
 | [CLI](https://khalid999devs.github.io/react-native-pose-detection/reference/cli) | `fetch-model`, `doctor`, `clear-cache` |
 
 The [example app](https://github.com/khalid999devs/react-native-pose-detection/tree/main/example)
-runs all of it, once as an Expo app and once as a bare one.
+runs all of it, once as an Expo app and once as a bare one. Working with a coding assistant? The
+package carries [a short skill for it](https://khalid999devs.github.io/react-native-pose-detection/installation#working-with-a-coding-assistant).
 
 ## Alternatives
 
 - **VisionCamera with an ML Kit pose plugin**, such as `react-native-vision-camera-v3-pose-detection`:
   a fit for an app already built on VisionCamera frame processors. You add a worklets runtime and
-  draw the skeleton yourself. The ML Kit pose plugins were last published in 2024.
+  draw the skeleton yourself. The ML Kit pose plugins were last published in 2024 or earlier.
 - **VisionCamera with a MediaPipe plugin**, such as `react-native-mediapipe-posedetection`: the same
   33 landmarks for an app on VisionCamera 4. You add the model file and draw the skeleton yourself.
 - **`@thinksys/react-native-mediapipe`**: MediaPipe in a native view, MIT licensed, the closest in
