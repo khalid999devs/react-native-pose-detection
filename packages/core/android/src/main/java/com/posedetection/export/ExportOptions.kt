@@ -68,7 +68,11 @@ internal class ExportOptions(
 
                     else -> {
                         val parsed = Uri.parse(raw)
-                        File(if (parsed.scheme == "file") parsed.path ?: raw else raw)
+                        val path = if (parsed.scheme == "file") parsed.path ?: raw else raw
+                        if (!path.startsWith("/")) {
+                            throw ExportError("directory must be 'cache', 'documents' or a file:// URI, got $raw")
+                        }
+                        File(path)
                     }
                 }
             base.mkdirs()
@@ -86,17 +90,21 @@ internal class ExportOptions(
         }
 
         /** Sanitized: a slash in the name would write outside the chosen directory. */
-        private fun fileName(
+        internal fun fileName(
             raw: String?,
             sourceName: String,
         ): String {
             val candidate = raw?.takeIf { it.isNotEmpty() } ?: "$sourceName-pose"
             val cleaned =
                 candidate
-                    .filter { it.isLetterOrDigit() || it == '-' || it == '_' || it == ' ' || it == '.' }
+                    .filter { it.isLetterOrDigit() || it.category in MARKS || it in "-_ ." }
                     .trim()
             return cleaned.ifEmpty { "pose-export" }
         }
+
+        /** The vowel signs of Bangla, Hindi and other scripts, which are not letters to Kotlin. */
+        private val MARKS =
+            setOf(CharCategory.NON_SPACING_MARK, CharCategory.COMBINING_SPACING_MARK, CharCategory.ENCLOSING_MARK)
 
         private fun maxSize(value: Any?): Int {
             val size = (value as? Number)?.toInt() ?: return ExportCanvas.DEFAULT_MAX_SIZE

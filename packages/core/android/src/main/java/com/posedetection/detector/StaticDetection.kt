@@ -256,7 +256,14 @@ internal object StaticDetection {
     }
 
     /** A bare path is not a URI: parsed as one, a `#`, `?`, `%` or `:` in a file name breaks it. */
-    fun sourceUri(uri: String): Uri = if (uri.startsWith("/")) Uri.fromFile(File(uri)) else Uri.parse(uri)
+    fun sourceUri(uri: String): Uri {
+        if (!uri.startsWith("/")) return Uri.parse(uri)
+        val literal = File(uri)
+        if (literal.exists()) return Uri.fromFile(literal)
+        // A `file://` URI cut down to its path is still encoded, `%20` for a space.
+        val decoded = File(Uri.decode(uri))
+        return Uri.fromFile(if (decoded.exists()) decoded else literal)
+    }
 
     /** A Dolby Vision file lists a plain HEVC track second, for devices that cannot decode the first. */
     fun videoTrack(extractor: MediaExtractor): Int? {

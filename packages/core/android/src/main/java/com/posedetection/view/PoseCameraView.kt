@@ -329,6 +329,9 @@ class PoseCameraView(
     /** What the camera could not start with, or null. Only a different request is tried again. */
     private var failedRequest: CameraRequest? = null
 
+    /** The last landmarker build failed and was reported. */
+    private var buildFailed = false
+
     init {
         val container =
             FrameLayout(context).apply {
@@ -572,7 +575,8 @@ class PoseCameraView(
                 // Another lens may stamp its frames from another clock.
                 previousFrameMs = 0.0
                 syncOverlayMirroring()
-                applyDetectionState()
+                // One that failed while the camera opened would fail again and be reported twice.
+                if (!buildFailed) applyDetectionState()
                 emitReadyOnce()
             },
             onFailed = ::onCameraFailed,
@@ -669,6 +673,7 @@ class PoseCameraView(
         val spec = BuildSpec(model, request, propMaxPoses, resolvedMinConfidence(), detectorGeneration)
         val plan = StartPlan.delegates(request, calibrator.gpuVerdict)
         detectorPending = true
+        buildFailed = false
         detectorRequest = request
         detectorMaxPoses = spec.maxPoses
         detectorMinConfidence = spec.minConfidence
@@ -913,6 +918,7 @@ class PoseCameraView(
     ) {
         if (generation != detectorGeneration) return
         detectorPending = false
+        buildFailed = true
         // Else getState would report a delegate nothing runs on.
         resolvedDelegate = null
         emitError(
@@ -1835,7 +1841,7 @@ class PoseCameraView(
         if (level >= TRIM_MEMORY_COMPLETE_LEVEL) {
             DetectorCache.clear()
             // onLowMemory reaches a camera on screen too, and nothing would rebuild its landmarker.
-            if (feeding) return
+            if (feeding && camera.isBound) return
             PoseLog.warn(LogCategory.DETECTOR) { "trim level $level, releasing the landmarker" }
             releaseDetector()
             releaseConverter()
@@ -1933,7 +1939,9 @@ class PoseCameraView(
 
         /** Three GPU failures inside a second is a delegate that does not work on this device. */
         const val GPU_FAILURE_LIMIT = 3
-        const val GPU_FAILURE_WINDOW_MS = 1_000L
+
+        /** Long enough for three failures at one frame a second. */
+        const val GPU_FAILURE_WINDOW_MS = 4_000L
         val EMPTY_PAYLOAD = emptyMap<String, Any?>()
         val EMPTY_NAMES = emptyArray<String>()
         val EMPTY_INDICES = IntArray(0)

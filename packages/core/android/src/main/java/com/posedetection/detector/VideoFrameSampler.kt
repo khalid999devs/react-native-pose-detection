@@ -51,7 +51,7 @@ internal class VideoFrameSampler(
     private var codec: MediaCodec? = null
     private var reader: FrameReader? = null
     private val rotation: Int
-    private val stepUs = MICROS_PER_SECOND / fps.coerceAtLeast(1)
+    private val stepUs = (MICROS_PER_SECOND / fps.coerceAtLeast(1)).coerceAtLeast(1)
     private val startUs: Long
     private val endUs: Long
     private val info = MediaCodec.BufferInfo()
