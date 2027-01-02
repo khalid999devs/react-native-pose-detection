@@ -102,14 +102,16 @@ make this package unusable in the closed-source apps it is built for.
 
 | Setting | Why |
 | --- | --- |
-| npm: `open-pull-requests-limit: 0` | Routine version PRs are off. The toolchain was brought current in August 2026 and there is no release cadence yet, so a monthly batch of bumps would be noise nobody triages |
-| GitHub Actions: monthly, up to 5 | Actions are pinned to commit SHAs, so an update PR is the only way a moved tag or a yanked action ever reaches a reviewer |
+| npm: `open-pull-requests-limit: 0` | Routine version PRs are off. The toolchain is brought current by hand before a release |
+| npm: security fixes in one group | One PR for every open advisory. One for each package started a full CI run each, and none was ever merged |
+| GitHub Actions: quarterly, all in one PR | Actions are pinned to commit SHAs, so an update PR is the only way a moved tag or a yanked action ever reaches a reviewer |
 | `typescript` majors ignored | `typescript-eslint` peers on `typescript <6.1.0`, so a 7.x bump breaks linting |
 | `expo`, `react`, `react-native` ignored | Peer-satisfying devDependencies that must match a combination tested on device |
 | MediaPipe ignored | Pinned: see [ADR 0007](./adr/0007-pin-mediapipe-0-10-35.md) |
 
 **Security advisories are unaffected by the zero limit.** They come from the security alerts
-system rather than from this schedule, so an advisory affecting the repository still opens a PR.
+system rather than from this schedule, so an advisory affecting the repository still raises an alert
+and is added to the security PR.
 Raising the npm limit is the one-line change that turns routine updates back on once someone is
 around to triage them.
 
