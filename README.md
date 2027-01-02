@@ -14,7 +14,7 @@ and bare React Native 0.85+, on iOS and Android. MIT licensed: no account, no AP
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/khalid999devs/react-native-pose-detection/blob/main/LICENSE)
 ![platforms](https://img.shields.io/badge/platforms-iOS%20%7C%20Android-black)
 
-[Quick start](#quick-start) · [Installation](#installation) · [Do more](#do-more) · [API](#the-whole-surface-at-a-glance) · [Example](https://github.com/khalid999devs/react-native-pose-detection/tree/main/example) · [Docs](https://khalid999devs.github.io/react-native-pose-detection/)
+[Installation](#installation) · [Quick start](#quick-start) · [Do more](#do-more) · [API](#the-whole-surface-at-a-glance) · [Example](https://github.com/khalid999devs/react-native-pose-detection/tree/main/example) · [Docs](https://khalid999devs.github.io/react-native-pose-detection/)
 
 ![React Native pose detection: a video frame with the skeleton painted in](https://raw.githubusercontent.com/khalid999devs/react-native-pose-detection/main/ss/export-frame.png)
 
@@ -24,42 +24,14 @@ and bare React Native 0.85+, on iOS and Android. MIT licensed: no account, no AP
 
 </div>
 
-## Quick start
-
-In an Expo app, install the package:
+## Get started
 
 ```bash
 npx expo install react-native-pose-detection
 ```
 
-Add it to the plugins in `app.json`, which brings in the model and the camera permission:
-
-```json
-{ "expo": { "plugins": ["react-native-pose-detection"] } }
-```
-
-Build the app, since Expo Go cannot load native code:
-
-```bash
-npx expo prebuild
-npx expo run:ios   # or run:android
-```
-
-Then render the camera in `App.tsx`:
-
-```tsx
-import { PoseCamera, useCameraPermission } from 'react-native-pose-detection';
-
-export default function App() {
-  const permission = useCameraPermission();
-  if (!permission.granted) return null;
-
-  return <PoseCamera style={{ flex: 1 }} />;
-}
-```
-
-That is a live camera with a tracked skeleton, tuned to the device, zero bridge traffic.
-[Installation](#installation) has the plugin's options and the steps for bare React Native.
+Then add the config plugin and build the app, as in [Installation](#installation), which also covers bare
+React Native. The first camera screen is eight lines: [Quick start](#quick-start).
 
 ## Why this one
 
@@ -188,6 +160,23 @@ Exactly one ships, whichever you pick. Changing it is one word in the config plu
 On a budget Android phone, ship `lite`: a Redmi Note 12 runs `full` at about 10 fps and `lite`
 at about 15. Sizes and the full trade-off table:
 [app size](https://khalid999devs.github.io/react-native-pose-detection/performance#app-size).
+
+## Quick start
+
+**`App.tsx`**
+
+```tsx
+import { PoseCamera, useCameraPermission } from 'react-native-pose-detection';
+
+export default function App() {
+  const permission = useCameraPermission();
+  if (!permission.granted) return null;
+
+  return <PoseCamera style={{ flex: 1 }} />;
+}
+```
+
+That is a live camera with a tracked skeleton, tuned to the device, zero bridge traffic.
 
 ## Do more
 
