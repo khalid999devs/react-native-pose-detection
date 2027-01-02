@@ -286,3 +286,8 @@
     transform: none;
   }
 }
+
+/* GitHub needs a header row in every table. An empty one shows as a grey bar here. */
+.vp-doc thead:not(:has(th:not(:empty))) {
+  display: none;
+}

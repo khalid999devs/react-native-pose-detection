@@ -4,8 +4,24 @@
 Android, in Expo and bare React Native apps. It draws the skeleton, measures joint angles and counts
 reps in native code, with MediaPipe.
 
-Building *on* the library? You're in the right place.
-Working *on* the library? See [docs/](../docs/README.md).
+```bash
+npx expo install react-native-pose-detection
+```
+
+```tsx
+import { PoseCamera, useCameraPermission } from 'react-native-pose-detection';
+
+export default function App() {
+  const permission = useCameraPermission();
+  if (!permission.granted) return null;
+
+  return <PoseCamera style={{ flex: 1 }} />;
+}
+```
+
+That is the whole first screen: a live camera with the skeleton on it. It contains native code, so add
+the config plugin and build the app first. [Getting started](./getting-started.md) has every step, for
+bare React Native too. Working on the library itself? See [docs/](../docs/README.md).
 
 ## Start here
 

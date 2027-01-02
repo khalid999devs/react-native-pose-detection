@@ -80,13 +80,14 @@ const DESCRIPTIONS = {
     'and check any install.',
 };
 
-/** Search titles for pages whose heading is too short to match what people type. */
+/** Full search titles, without the site name after them, which search engines would cut off. */
 const TITLES = {
-  'triggers.md': 'Count reps with pose detection triggers',
-  'files.md': 'Pose detection on photos and video files',
-  'performance.md': 'Pose detection frame rate and performance',
-  'recipes.md': 'What you can build: rep counters, holds, form checks',
-  'data-delivery.md': 'Read pose landmarks in JavaScript',
+  'triggers.md': 'Count reps with pose detection in React Native',
+  'files.md': 'Pose detection on photos and video files in React Native',
+  'performance.md': 'React Native pose detection: frame rate and performance',
+  'recipes.md': 'What you can build with React Native pose detection',
+  'data-delivery.md': 'Read pose landmarks from JavaScript in React Native',
+  'comparison.md': 'Choosing a pose detection library for React Native',
 };
 
 /** A link out of guides/, as a GitHub URL for the same file, or null when it stays inside. */
@@ -241,7 +242,10 @@ export default {
       pageData.description = HOME_DESCRIPTION;
       return;
     }
-    pageData.title = TITLES[pageData.relativePath] ?? pageData.title;
+    if (TITLES[pageData.relativePath]) {
+      pageData.title = TITLES[pageData.relativePath];
+      pageData.titleTemplate = false;
+    }
     if (pageData.frontmatter.description) return;
     if (DESCRIPTIONS[pageData.relativePath]) {
       pageData.description = DESCRIPTIONS[pageData.relativePath];

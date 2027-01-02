@@ -147,7 +147,7 @@ It is reported per delivery, so an occasional one is normal on a busy frame and 
 means the callback is doing too much work. There is no other way to see this: the drop count
 rides in the buffer header and would otherwise be decoded and thrown away.
 
-## When a batch can't be trusted
+## When a batch cannot be trusted
 
 Decoding never throws. A buffer whose blocks do not add up comes back as an error and reaches
 you as `onError({ code: 'DETECTION_FAILED', fatal: false })` with no frames.

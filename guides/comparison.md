@@ -34,7 +34,7 @@ It is MIT licensed. There is no account, no API key and no paid tier.
 | React Native | 0.85 or later, on the version your Expo SDK is built for |
 | iOS | 16.4 or later |
 | Android | `minSdkVersion` 24. Detection itself needs Android 9 (API 28) or later |
-| App size | about 5.5, 9 or 29 MB for the model, whichever one you choose, plus MediaPipe's own library |
+| App size | about 11, 14 or 33 MB more to download on Android, for the `lite`, `full` or `heavy` model. These are [estimates](./performance.md#app-size) |
 
 ## The alternatives
 

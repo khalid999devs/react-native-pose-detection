@@ -111,7 +111,7 @@ anyone switching exhaustively.
 here, non-fatally, and keeps draining. A batch whose
 joint count or angle count disagrees with the current props is dropped rather than relabelled:
 attaching the wrong joint names would silently hand you another joint's numbers, and dropping one
-drain is self-healing. See [when a batch can't be trusted](../data-delivery.md#when-a-batch-cant-be-trusted)
+drain is self-healing. See [when a batch cannot be trusted](../data-delivery.md#when-a-batch-cannot-be-trusted)
 for the one case this check misses.
 
 It also covers your own code. When `onPose`, `onPoseBatch` or `onFramesDropped` throws, the error is

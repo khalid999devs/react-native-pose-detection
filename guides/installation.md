@@ -18,7 +18,7 @@ Both platforms are complete.
 ## Expo
 
 ```bash
-npm i react-native-pose-detection
+npx expo install react-native-pose-detection
 ```
 
 ```json
@@ -296,6 +296,9 @@ stops rather than prompting, because when to ask is a product decision.
 ```bash
 npx react-native-pose-detection doctor
 ```
+
+Then build the app again and run it on a real phone. Reloading the JavaScript does not add native code,
+and the iOS Simulator has no camera.
 
 ## What MediaPipe sends to Google
 
