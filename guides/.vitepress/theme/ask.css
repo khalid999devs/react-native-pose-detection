@@ -116,3 +116,87 @@
 .vp-doc thead:not(:has(th:not(:empty))) {
   display: none;
 }
+
+/* A search bar that reads as one, where the top bar has the room. */
+@media (min-width: 960px) {
+  .VPNavBarSearch .DocSearch-Button {
+    justify-content: space-between;
+    width: clamp(200px, 22vw, 340px);
+  }
+}
+
+/* A code block names its language, and its copy button shows without a mouse over it. */
+.vp-doc div[class*='language-'] {
+  padding-top: 44px;
+}
+
+.vp-doc div[class*='language-'] > span.lang {
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 44px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--vp-c-divider);
+  color: var(--vp-c-text-2);
+  font-size: 13px;
+  line-height: 44px;
+}
+
+.vp-doc div[class*='language-']:hover > button.copy + span.lang,
+.vp-doc div[class*='language-'] > button.copy:focus + span.lang {
+  opacity: 1;
+}
+
+.vp-doc div[class*='language-'] > button.copy {
+  top: 0;
+  right: 8px;
+  color: var(--vp-c-text-2);
+  opacity: 1;
+}
+
+.vp-doc div[class*='language-'] > button.copy:hover {
+  color: var(--vp-c-brand-1);
+}
+
+.vp-doc div[class*='language-'] > button.copy.copied::before {
+  display: none;
+}
+
+/* One copy button for the whole site: the guides, the install command and the home page's code. */
+:root {
+  --icon-copy: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 9h10v11H9zM15 9V4H5v11h4'/%3E%3C/svg%3E");
+  --icon-copied: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+}
+
+.front button.copy,
+.vp-doc div[class*='language-'] > button.copy,
+.vp-doc div[class*='language-'] > button.copy:is(:hover, .copied) {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+}
+
+button.copy::after {
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  content: '';
+  mask: var(--icon-copy) center / 18px no-repeat;
+}
+
+button.copy.copied::after {
+  mask-image: var(--icon-copied);
+}
+
+.vp-doc div[class*='language-'] pre {
+  padding: 16px 0;
+}
+
+/* The smallest phones have no room for the full title size. */
+@media (max-width: 359px) {
+  .VPNavBarTitle .title {
+    font-size: 13px;
+  }
+}

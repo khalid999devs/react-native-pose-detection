@@ -4,7 +4,7 @@ import DefaultTheme from 'vitepress/theme';
 import { computed, onMounted, watch } from 'vue';
 import AskButton from './AskButton.vue';
 import Home from './Home.vue';
-import { mountChat, showQuestions } from './chat.mjs';
+import { mountChat, prepareChat, showQuestions } from './chat.mjs';
 
 const { Layout } = DefaultTheme;
 const route = useRoute();
@@ -14,6 +14,9 @@ const home = computed(() => route.path === withBase('/'));
 onMounted(() => {
   mountChat({ base: withBase('/'), router });
   watch(() => route.path, showQuestions);
+  if (navigator.connection?.saveData) return;
+  const whenIdle = window.requestIdleCallback ?? ((run) => setTimeout(run, 2000));
+  whenIdle(prepareChat);
 });
 </script>
 

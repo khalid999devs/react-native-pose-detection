@@ -5,7 +5,7 @@
 import { nextTick, ref } from 'vue';
 import panelStyle from './panel.css?inline';
 import { drawing } from './pose.mjs';
-import { searchSections } from './search.mjs';
+import { searchSections, withoutHandlers } from './search.mjs';
 
 const DIST = 'https://cdn.jsdelivr.net/npm/@tensorpass/aiconnect-elements@0.1.27/dist';
 // Of aiconnect-loader.js in that version: the browser refuses any other file.
@@ -21,8 +21,7 @@ const SYSTEM = [
   `Answer only from what the guides say. When they do not cover something, say so and point to ${ISSUES}.`,
   'Start with the answer itself. Keep it short, in plain words, and show code only from the guides.',
   'End with one link to the guide section you used, with its title as the words of the link.',
-  // The chat holds back an answer with an event handler in a tag, so that code stays in the guide.
-  'Show the configuration as a code block, such as the triggers array or the data object. Leave event handler props such as onTrigger={...} out of every tag, and describe them in words instead, for example: "Add an onTrigger handler and read the rep count from e.count."',
+  'Show the configuration as a code block, such as the triggers array or the data object. Leave event handler props out of the code, and say in words which one to add and what it receives.',
 ].join(' ');
 
 // Shown in place of an answer the chat holds back.
@@ -41,7 +40,7 @@ const LINK_HOSTS = [
   'ai.google.dev',
 ];
 
-export const QUESTIONS = {
+const QUESTIONS = {
   '/': ['How do I count squats?', 'Does it run in Expo Go?', 'How do I read a pose from a photo?'],
   '/installation': [
     'Does it run in Expo Go?',
@@ -100,6 +99,7 @@ export const chatOpen = ref(false);
 
 let chat;
 let blocked = false;
+let fetched = false;
 let base = '/';
 let router;
 
@@ -115,7 +115,7 @@ const tools = {
         page,
         title,
         link: SITE + base + url.slice(1),
-        text: text.slice(0, TEXT_LIMIT),
+        text: withoutHandlers(text).slice(0, TEXT_LIMIT),
       })),
     );
   },
@@ -190,13 +190,13 @@ export function mountChat(site) {
   document.head.append(loader);
 }
 
-/** Fetches the chat as the reader reaches for its button, so it opens at once on the press. */
+/** Fetches the chat into the browser's cache before the press that opens it. */
 export function prepareChat() {
-  if (document.querySelector('link[data-ask]')) return;
-  const link = document.createElement('link');
-  Object.assign(link, { rel: 'preload', as: 'script', href: chat.dataset.elementsSrc });
-  link.dataset.ask = '';
-  document.head.append(link);
+  if (fetched) return;
+  fetched = true;
+  fetch(chat.dataset.elementsSrc, { priority: 'low' }).catch(() => {
+    fetched = false;
+  });
 }
 
 /** Opens the chat, or the site's own search for a reader whose network or browser blocks the chat's script. */
@@ -212,20 +212,6 @@ export async function openChat() {
   chatOpen.value = chat.hasAttribute('open');
   // On a phone the keyboard would cover the sample questions.
   if (matchMedia('(pointer: fine)').matches) (await inPanel('textarea'))?.focus();
-}
-
-/**
- * Opens the chat with a question typed in. The reader sends it: the free answers are only for a person who used the
- * panel, and its note on where a question goes comes first.
- */
-export async function writeQuestion(question) {
-  await openChat();
-  if (blocked) return;
-  const field = await inPanel('textarea');
-  if (!field) return;
-  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, question);
-  field.dispatchEvent(new Event('input', { bubbles: true }));
-  field.focus();
 }
 
 // The panel draws itself some time after it opens.

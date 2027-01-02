@@ -65,3 +65,26 @@ export function searchSections(sections, question) {
     .slice(0, RESULTS)
     .map(({ section }) => section);
 }
+
+/**
+ * The text with the event handlers taken out of its tags, and their names after it. The chat hides an answer that has
+ * one, and a model copies what it reads.
+ */
+export function withoutHandlers(text) {
+  const names = new Set();
+  let out = '';
+  let from = 0;
+  for (const match of text.matchAll(/\s+(on[A-Z]\w*)=\{/g)) {
+    if (match.index < from) continue;
+    let end = match.index + match[0].length;
+    for (let open = 1; open > 0 && end < text.length; end += 1) {
+      if (text[end] === '{') open += 1;
+      if (text[end] === '}') open -= 1;
+    }
+    out += text.slice(from, match.index);
+    names.add(match[1]);
+    from = end;
+  }
+  out += text.slice(from);
+  return names.size ? `The code here also passes ${[...names].join(' and ')}.\n${out}` : out;
+}
