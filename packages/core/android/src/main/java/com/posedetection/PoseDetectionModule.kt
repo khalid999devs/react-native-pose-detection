@@ -63,7 +63,12 @@ class PoseDetectionModule : Module() {
                 PoseLog.stopStream()
                 mainHandler.removeCallbacks(logFlush)
             }
-            OnDestroy { mainHandler.removeCallbacks(logFlush) }
+            OnDestroy {
+                mainHandler.removeCallbacks(logFlush)
+                // Nobody is left to hear these jobs, and the next runtime's would wait behind them.
+                StaticDetection.cancelAll()
+                PoseExport.cancelAll()
+            }
 
             Events("onVideoProgress", "onExportProgress", "onLog")
 

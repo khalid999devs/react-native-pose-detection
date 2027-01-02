@@ -1,10 +1,13 @@
 package com.posedetection.detector
 
 import android.content.Context
+import android.media.MediaCodecList
 import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.net.Uri
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarkerResult
+import com.posedetection.CancelRegistry
 import com.posedetection.ErrorCode
 import com.posedetection.LogCategory
 import com.posedetection.PoseLog
@@ -18,10 +21,9 @@ import com.posedetection.engine.WireWriter
 import com.posedetection.export.PoseExport
 import com.posedetection.performance.FilePacer
 import com.posedetection.performance.ThermalMonitor
+import java.io.File
 import java.nio.ByteBuffer
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
 
 internal class StaticDetectionError(
     val code: ErrorCode,
@@ -30,7 +32,7 @@ internal class StaticDetectionError(
 
 /** Never calibrated: a file has no frame budget, so it always runs at full quality. */
 internal object StaticDetection {
-    private val cancelled = ConcurrentHashMap<Int, AtomicBoolean>()
+    private val running = CancelRegistry()
 
     /** As an export's: an event per frame is a bridge crossing nobody reads that fast. */
     private const val PROGRESS_STEP = 0.02f
@@ -45,11 +47,15 @@ internal object StaticDetection {
 
     /** Registers at enqueue, so a cancel that lands while the job waits in the queue is kept. */
     fun enqueue(taskId: Int) {
-        cancelled.putIfAbsent(taskId, AtomicBoolean(false))
+        running.enqueue(taskId)
     }
 
     fun cancel(taskId: Int) {
-        cancelled[taskId]?.set(true)
+        running.cancel(taskId)
+    }
+
+    fun cancelAll() {
+        running.cancelAll()
     }
 
     fun detectImage(
@@ -100,9 +106,10 @@ internal object StaticDetection {
         taskId: Int,
         onProgress: (Float) -> Unit,
     ): ByteBuffer {
-        val flag = cancelled.getOrPut(taskId) { AtomicBoolean(false) }
+        val job = running.start(taskId)
+        val flag = job.cancelled
 
-        // Built inside the try, so a throw cannot leak the task's entry in the process-wide map.
+        // Built inside the try, so a throw cannot leak the task's entry in the process-wide list.
         var sampler: VideoFrameSampler? = null
         var detector: FileDetector? = null
         return try {
@@ -140,7 +147,7 @@ internal object StaticDetection {
             onProgress(1f)
             write(shape, frames, timestamps.toDoubleArray())
         } finally {
-            cancelled.remove(taskId)
+            running.end(job)
             detector?.close()
             sampler?.close()
         }
@@ -240,12 +247,27 @@ internal object StaticDetection {
         context: Context,
         uri: String,
     ) {
-        val parsed = Uri.parse(uri)
+        val parsed = sourceUri(uri)
         if (parsed.scheme == null || parsed.scheme == "file") {
             extractor.setDataSource(parsed.path ?: uri)
         } else {
             extractor.setDataSource(context, parsed, null)
         }
+    }
+
+    /** A bare path is not a URI: parsed as one, a `#`, `?`, `%` or `:` in a file name breaks it. */
+    fun sourceUri(uri: String): Uri = if (uri.startsWith("/")) Uri.fromFile(File(uri)) else Uri.parse(uri)
+
+    /** A Dolby Vision file lists a plain HEVC track second, for devices that cannot decode the first. */
+    fun videoTrack(extractor: MediaExtractor): Int? {
+        val tracks =
+            (0 until extractor.trackCount).filter {
+                extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true
+            }
+        if (tracks.size < 2) return tracks.firstOrNull()
+        val codecs = MediaCodecList(MediaCodecList.REGULAR_CODECS)
+        return tracks.firstOrNull { codecs.findDecoderForFormat(extractor.getTrackFormat(it)) != null }
+            ?: tracks.first()
     }
 }
 

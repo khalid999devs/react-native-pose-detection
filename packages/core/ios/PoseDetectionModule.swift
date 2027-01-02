@@ -22,8 +22,11 @@ public class PoseDetectionModule: Module {
       PoseLog.stopStream()
       self?.stopLogFlush()
     }
-    OnDestroy { [weak self] in
+    OnDestroy { [weak self, runtime = CancelRegistry.openRuntime()] in
       self?.stopLogFlush()
+      // Nobody is left to hear these jobs, and the next runtime's would wait behind them.
+      StaticDetection.cancelAll(upTo: runtime)
+      PoseExport.cancelAll(upTo: runtime)
     }
 
     Events("onVideoProgress", "onExportProgress", "onLog")

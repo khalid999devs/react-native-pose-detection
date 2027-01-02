@@ -51,7 +51,7 @@ internal object StillImage {
         uri: String,
         maxPixels: Int?,
     ): Bitmap {
-        val parsed = Uri.parse(uri)
+        val parsed = StaticDetection.sourceUri(uri)
         val source =
             when (parsed.scheme) {
                 null -> ImageDecoder.createSource(File(uri))
@@ -163,15 +163,22 @@ internal object StillImage {
         context: Context,
         uri: String,
     ): InputStream {
-        val parsed = Uri.parse(uri)
+        val parsed = StaticDetection.sourceUri(uri)
         if (parsed.scheme == null) return File(uri).inputStream()
         return context.contentResolver.openInputStream(parsed)
             ?: throw StaticDetectionError(ErrorCode.IMAGE_DECODE_FAILED, "could not open $uri")
     }
 
-    private fun download(uri: String): ByteArray = URL(uri).openStream().use { it.readBytes() }
+    /** With timeouts: a server that never answers would hold the one thread every other job waits for. */
+    private fun download(uri: String): ByteArray {
+        val connection = URL(uri).openConnection()
+        connection.connectTimeout = TIMEOUT_MS
+        connection.readTimeout = TIMEOUT_MS
+        return connection.getInputStream().use { it.readBytes() }
+    }
 
     private val REMOTE = setOf("http", "https")
+    private const val TIMEOUT_MS = 30_000
     private const val QUARTER_TURN = 90f
     private const val HALF_TURN = 180f
 }

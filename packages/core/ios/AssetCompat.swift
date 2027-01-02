@@ -20,6 +20,10 @@ enum AssetCompat {
     return track.naturalSize
   }
 
+  static func isHDR(_ track: AVAssetTrack) -> Bool {
+    return track.hasMediaCharacteristic(.containsHDRVideo)
+  }
+
   /// Cast the whole `[Any]`: `as?` on a single CF value can never fail, which is a compile error.
   static func formatDescription(_ track: AVAssetTrack) -> CMFormatDescription? {
     return (track.formatDescriptions as? [CMFormatDescription])?.first

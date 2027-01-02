@@ -33,6 +33,13 @@ final class VideoExporter {
   static let encoderPollSeconds: TimeInterval = 0.002
   static let progressStep: Float = 0.02
 
+  /// For an HDR clip, whose colours wash out when painted as decoded. The decoder tone maps to these.
+  private static let standardRange = [
+    AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+    AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
+    AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2
+  ]
+
   let source: URL
   let options: ExportOptions
   let isCancelled: () -> Bool
@@ -72,7 +79,12 @@ final class VideoExporter {
     try? FileManager.default.removeItem(at: staging)
 
     let reader = try makeReader(asset: asset, track: track)
-    let writer = try makeWriter(output: staging, canvas: canvas, audioFormat: reader.audioFormat)
+    let writer = try makeWriter(
+      output: staging,
+      canvas: canvas,
+      audioFormat: reader.audioFormat,
+      toneMapped: AssetCompat.isHDR(track)
+    )
 
     var finished = false
     defer {
@@ -112,10 +124,11 @@ final class VideoExporter {
 
   func makeReader(asset: AVURLAsset, track: AVAssetTrack) throws -> ReadSide {
     let reader = try AVAssetReader(asset: asset)
-    let video = AVAssetReaderTrackOutput(
-      track: track,
-      outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
-    )
+    var settings: [String: Any] = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+    if AssetCompat.isHDR(track) {
+      settings[AVVideoColorPropertiesKey] = VideoExporter.standardRange
+    }
+    let video = AVAssetReaderTrackOutput(track: track, outputSettings: settings)
     video.alwaysCopiesSampleData = false
     guard reader.canAdd(video) else { throw ExportError("could not read frames from the video") }
     reader.add(video)
@@ -138,9 +151,14 @@ final class VideoExporter {
     return ReadSide(reader: reader, video: video, audio: audio, audioFormat: audioFormat)
   }
 
-  func makeWriter(output: URL, canvas: CGSize, audioFormat: CMFormatDescription?) throws -> WriteSide {
+  func makeWriter(
+    output: URL,
+    canvas: CGSize,
+    audioFormat: CMFormatDescription?,
+    toneMapped: Bool
+  ) throws -> WriteSide {
     let writer = try AVAssetWriter(outputURL: output, fileType: .mp4)
-    let video = AVAssetWriterInput(mediaType: .video, outputSettings: [
+    var settings: [String: Any] = [
       AVVideoCodecKey: AVVideoCodecType.h264,
       AVVideoWidthKey: Int(canvas.width),
       AVVideoHeightKey: Int(canvas.height),
@@ -148,7 +166,11 @@ final class VideoExporter {
         AVVideoAverageBitRateKey: Int(canvas.width * canvas.height * 8),
         AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel
       ]
-    ])
+    ]
+    if toneMapped {
+      settings[AVVideoColorPropertiesKey] = VideoExporter.standardRange
+    }
+    let video = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
     // A file job: back pressure, not dropped frames.
     video.expectsMediaDataInRealTime = false
     guard writer.canAdd(video) else { throw ExportError("could not write video to the export") }

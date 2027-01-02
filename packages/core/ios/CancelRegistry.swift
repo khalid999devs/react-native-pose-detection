@@ -2,36 +2,79 @@ import Foundation
 
 /// Cancel flags for video detection and export, keyed by the task id JavaScript minted.
 final class CancelRegistry {
-  private let lock = NSLock()
-  private var cancelled = [Int: Bool]()
+  final class Job {
+    fileprivate let taskId: Int
+    fileprivate let runtime: Int
+    fileprivate var started = false
+    fileprivate var cancelled = false
 
-  /// Called when the job is queued and again when it starts, so a cancel in between is kept.
-  func begin(_ taskId: Int) {
-    lock.lock()
-    defer { lock.unlock() }
-    if cancelled[taskId] == nil {
-      cancelled[taskId] = false
+    fileprivate init(taskId: Int, runtime: Int) {
+      self.taskId = taskId
+      self.runtime = runtime
     }
   }
 
-  func end(_ taskId: Int) {
-    lock.lock()
-    defer { lock.unlock() }
-    cancelled.removeValue(forKey: taskId)
+  private static let runtimes = Guarded(0)
+
+  private let lock = NSLock()
+  private var jobs = [Job]()
+
+  /// One per module instance: a reload builds the next one before the last is torn down.
+  static func openRuntime() -> Int {
+    return runtimes.mutate { count in
+      count += 1
+      return count
+    }
   }
 
-  /// Ignored unless the task is running: JS ids never reset, so remembered cancels would pile up.
+  func enqueue(_ taskId: Int) {
+    lock.lock()
+    defer { lock.unlock() }
+    jobs.append(Job(taskId: taskId, runtime: CancelRegistry.runtimes.value))
+  }
+
+  /// The oldest waiting job with the id: ids restart after a reload, and the queue is serial.
+  func start(_ taskId: Int) -> Job {
+    lock.lock()
+    defer { lock.unlock() }
+    let waiting = jobs.first { $0.taskId == taskId && !$0.started }
+    let job = waiting ?? Job(taskId: taskId, runtime: CancelRegistry.runtimes.value)
+    if waiting == nil { jobs.append(job) }
+    job.started = true
+    return job
+  }
+
+  func end(_ job: Job) {
+    lock.lock()
+    defer { lock.unlock() }
+    jobs.removeAll { $0 === job }
+  }
+
+  /// Ignored unless the task is known: remembered cancels would pile up.
   func cancel(_ taskId: Int) {
     lock.lock()
     defer { lock.unlock() }
-    if cancelled[taskId] != nil {
-      cancelled[taskId] = true
+    jobs.last { $0.taskId == taskId }?.cancelled = true
+  }
+
+  func cancel(_ job: Job) {
+    lock.lock()
+    defer { lock.unlock() }
+    job.cancelled = true
+  }
+
+  /// Each job still leaves through its own cleanup, which takes it off the list.
+  func cancelAll(upTo runtime: Int) {
+    lock.lock()
+    defer { lock.unlock() }
+    for job in jobs where job.runtime <= runtime {
+      job.cancelled = true
     }
   }
 
-  func isCancelled(_ taskId: Int) -> Bool {
+  func isCancelled(_ job: Job) -> Bool {
     lock.lock()
     defer { lock.unlock() }
-    return cancelled[taskId] == true
+    return job.cancelled
   }
 }

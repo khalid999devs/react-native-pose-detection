@@ -27,11 +27,15 @@ enum StaticDetection {
   private static let running = CancelRegistry()
 
   static func enqueue(taskId: Int) {
-    running.begin(taskId)
+    running.enqueue(taskId)
   }
 
   static func cancel(taskId: Int) {
     running.cancel(taskId)
+  }
+
+  static func cancelAll(upTo runtime: Int) {
+    running.cancelAll(upTo: runtime)
   }
 
   /// One frame per pose, the subject first.
@@ -73,9 +77,9 @@ enum StaticDetection {
     taskId: Int,
     onProgress: (Float) -> Void
   ) throws -> Data {
-    running.begin(taskId)
-    defer { running.end(taskId) }
-    let isCancelled = { running.isCancelled(taskId) }
+    let job = running.start(taskId)
+    defer { running.end(job) }
+    let isCancelled = { running.isCancelled(job) }
 
     let sampler = try VideoFrameSampler(
       url: JS.url(uri),

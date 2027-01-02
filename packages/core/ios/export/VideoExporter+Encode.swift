@@ -37,7 +37,7 @@ extension VideoExporter {
     var posesFound = 0
     var started = false
     var sampled = false
-    var pendingAudio: CMSampleBuffer?
+    var audioDone = false
 
     while let sample = reader.video.copyNextSampleBuffer() {
       // Without a pool per frame, the autoreleased MPImage, CGImage and MediaPipe allocations of
@@ -64,6 +64,9 @@ extension VideoExporter {
           makeRenderer(palette: palette, landmarks: $0, geometry: geometry, scale: scale)
         }
 
+        try awaitReady(writer.video, writer: writer.writer) {
+          feed(audio: reader, into: writer, done: &audioDone)
+        }
         try paint(
           source: buffer,
           into: writer.adaptor,
@@ -74,7 +77,6 @@ extension VideoExporter {
         )
         frameCount += 1
 
-        try drain(audio: reader, into: writer, upTo: presentation, pending: &pendingAudio)
         report(Float(positionMs) / Float(durationMs))
       }
       // Per sample, not per frame: the rest also covers the painting and encoding since the last.
@@ -85,7 +87,10 @@ extension VideoExporter {
     }
 
     if isCancelled() { throw ExportCancelled() }
-    try drain(audio: reader, into: writer, upTo: .positiveInfinity, pending: &pendingAudio)
+    guard started else {
+      throw ExportError(reader.reader.error?.localizedDescription ?? "the video has no frames")
+    }
+    try feedRest(audio: reader, into: writer, done: &audioDone)
 
     if reader.reader.status == .failed {
       throw ExportError(reader.reader.error?.localizedDescription ?? "the video could not be decoded")
@@ -188,20 +193,25 @@ extension VideoExporter {
       renderer?.draw(into: context)
     }
 
-    try awaitReady(adaptor.assetWriterInput, writer: writer)
     guard adaptor.append(destination, withPresentationTime: time) else {
       throw ExportError(writer.error?.localizedDescription ?? "the encoder rejected a frame")
     }
   }
 
   /// Gives up when the writer fails, as readiness then never returns, or when cancelled.
-  private func awaitReady(_ input: AVAssetWriterInput, writer: AVAssetWriter) throws {
+  private func awaitReady(
+    _ input: AVAssetWriterInput,
+    writer: AVAssetWriter,
+    meanwhile: () -> Void = {}
+  ) throws {
+    meanwhile()
     while !input.isReadyForMoreMediaData {
       guard writer.status == .writing else {
         throw ExportError(writer.error?.localizedDescription ?? "the export stopped being written")
       }
       if isCancelled() { throw ExportCancelled() }
       Thread.sleep(forTimeInterval: VideoExporter.encoderPollSeconds)
+      meanwhile()
     }
   }
 
@@ -234,22 +244,20 @@ extension VideoExporter {
 
   // MARK: - The other track, and the end
 
-  /// Keeps audio interleaved with video: one reader feeds both, and draining unevenly stalls it.
-  private func drain(
-    audio reader: ReadSide,
-    into writer: WriteSide,
-    upTo time: CMTime,
-    pending: inout CMSampleBuffer?
-  ) throws {
-    guard let output = reader.audio, let input = writer.audio else { return }
-    while true {
-      guard let sample = pending ?? output.copyNextSampleBuffer() else { return }
-      pending = nil
-      if CMSampleBufferGetPresentationTimeStamp(sample) > time {
-        pending = sample
+  /// All the writer takes: it holds the video back until the sound is about a second ahead.
+  private func feed(audio reader: ReadSide, into writer: WriteSide, done: inout Bool) {
+    guard !done else { return }
+    guard let output = reader.audio, let input = writer.audio else {
+      done = true
+      return
+    }
+    while input.isReadyForMoreMediaData {
+      guard let sample = output.copyNextSampleBuffer() else {
+        // Until it is told the sound is over, the writer waits for more and takes no video.
+        input.markAsFinished()
+        done = true
         return
       }
-      try awaitReady(input, writer: writer.writer)
       // Not fatal: a gap in the sound beats no file.
       if !input.append(sample) {
         PoseLog.warn(.engine, "the export dropped an audio sample")
@@ -257,10 +265,17 @@ extension VideoExporter {
     }
   }
 
-  private func finish(writer: WriteSide) throws {
+  /// Sound that outlasts the last frame, so it is not cut off.
+  private func feedRest(audio reader: ReadSide, into writer: WriteSide, done: inout Bool) throws {
     writer.video.markAsFinished()
-    writer.audio?.markAsFinished()
+    feed(audio: reader, into: writer, done: &done)
+    while !done, let input = writer.audio {
+      try awaitReady(input, writer: writer.writer)
+      feed(audio: reader, into: writer, done: &done)
+    }
+  }
 
+  private func finish(writer: WriteSide) throws {
     // `finishWriting` returns before the file is closed, and JavaScript is told the file exists.
     let done = DispatchSemaphore(value: 0)
     writer.writer.finishWriting { done.signal() }
@@ -277,24 +292,5 @@ extension VideoExporter {
     guard clamped >= lastReportedProgress + VideoExporter.progressStep || clamped >= 1 else { return }
     lastReportedProgress = clamped
     onProgress(clamped)
-  }
-}
-
-struct SampleClock {
-  let stepMs: Int
-  private var nextMs = 0
-  private var lastTimestampMs = -1
-
-  init(stepMs: Int) {
-    self.stepMs = stepMs
-  }
-
-  /// Nil when no sample is due. VIDEO mode needs rising timestamps; a VFR clip can repeat a ms.
-  mutating func due(atMs positionMs: Int) -> Int? {
-    guard positionMs >= nextMs else { return nil }
-    let timestamp = max(positionMs, lastTimestampMs + 1)
-    lastTimestampMs = timestamp
-    nextMs = positionMs + stepMs
-    return timestamp
   }
 }
