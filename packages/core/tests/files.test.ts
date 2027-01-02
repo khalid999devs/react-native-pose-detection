@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 
-import { native } from './support/native';
+import { native, printed } from './support/native';
 
 import { exportPose } from '../src/exportPose';
 import { detectOnImage, detectOnVideo } from '../src/staticInput';
@@ -49,4 +49,16 @@ test('an export passes its overlay on, and false stays false', async () => {
   native.calls.length = 0;
   await exportPose('file:///a.jpg').result;
   assert.deepEqual(sent(), {});
+});
+
+test('null options are no options', async () => {
+  await exportPose('file:///a.jpg', null as never).result;
+  assert.deepEqual(sent(), {});
+});
+
+test('a range that ends before it starts is explained', async () => {
+  const lines = await printed(async () => {
+    await detectOnVideo('file:///a.mp4', { startMs: 2000, endMs: 1000 }).frames;
+  });
+  assert.match(String(lines[0]?.[1]), /endMs \(1000\) is not after startMs \(2000\)/);
 });

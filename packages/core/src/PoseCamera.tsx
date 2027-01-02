@@ -20,6 +20,8 @@ import {
   assertValidDataConfig,
   assertValidLogLevel,
   assertValidTriggers,
+  toWhole,
+  unknownNames,
 } from './validation';
 import { resolveAngleJoints } from './frames/wire';
 
@@ -66,6 +68,7 @@ export const PoseCamera = React.forwardRef<PoseCameraRef, PoseCameraProps>(
     const [streamId] = React.useState(() => nextStreamId++);
 
     const { triggers, data, overlay, active, detection } = props;
+    const maxPoses = toWhole(props.maxPoses);
 
     // During render, so a bad config fails at the call site. The validator's depth limit is also
     // what keeps the walk below finite on a cyclic config.
@@ -144,6 +147,12 @@ export const PoseCamera = React.forwardRef<PoseCameraRef, PoseCameraProps>(
       }
     }, [mode]);
 
+    // Joined, so a parent that renders often does not repeat it.
+    const typos = __DEV__ ? unknownNames(props).join('\n') : '';
+    React.useEffect(() => {
+      if (typos) console.warn(`react-native-pose-detection: ${typos}`);
+    }, [typos]);
+
     const reportError = React.useCallback((event: ErrorEvent) => {
       const { onError } = callbacks.current;
       if (onError) {
@@ -165,7 +174,7 @@ export const PoseCamera = React.forwardRef<PoseCameraRef, PoseCameraProps>(
       try {
         call();
       } catch (cause) {
-        console.error(cause);
+        if (__DEV__) console.error(cause);
         const detail = cause instanceof Error ? cause.message : String(cause);
         const message = `${name} threw: ${detail}`;
         callbacks.current.onError?.({ code: 'DETECTION_FAILED', message, fatal: false });
@@ -239,6 +248,12 @@ export const PoseCamera = React.forwardRef<PoseCameraRef, PoseCameraProps>(
           await view((native) => native.switchCamera());
         },
         setFacing: async (facing) => {
+          if (__DEV__ && facing !== 'front' && facing !== 'back') {
+            console.warn(
+              `react-native-pose-detection: setFacing('${String(facing)}') opens the front camera. ` +
+                "It takes 'front' or 'back'.",
+            );
+          }
           await view((native) => native.setFacing(facing));
         },
         pause: async () => {
@@ -350,14 +365,14 @@ export const PoseCamera = React.forwardRef<PoseCameraRef, PoseCameraProps>(
         delegate={props.delegate}
         // Native takes an integer: 'auto' would fail to convert and keep the last explicit rate.
         // Absent is what native reads as `auto`.
-        targetFps={props.targetFps === 'auto' ? undefined : props.targetFps}
+        targetFps={props.targetFps === 'auto' ? undefined : toWhole(props.targetFps)}
         streamId={streamId}
         resolution={props.resolution}
         analysisResolution={props.analysisResolution}
         thermalPolicy={props.thermalPolicy}
-        maxPoses={props.maxPoses}
+        maxPoses={maxPoses}
         minConfidence={props.minConfidence}
-        smoothing={resolveSmoothing(props.smoothing, props.maxPoses)}
+        smoothing={resolveSmoothing(props.smoothing, maxPoses)}
         active={active}
         detection={detection}
         overlay={nativeOverlay}

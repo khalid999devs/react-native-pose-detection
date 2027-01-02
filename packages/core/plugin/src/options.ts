@@ -23,7 +23,36 @@ export type ResolvedOptions = {
 
 const DEFAULT_PERMISSION_TEXT = 'This app uses the camera to analyse your movement.';
 
+const KNOWN = new Set(['model', 'cameraPermissionText', 'cacheDir', 'skipDownload']);
+// Expo reads the config several times in one run.
+const warned = new Set<string>();
+
+/** What would be ignored without a word, such as `modle`, which installs the default model. */
+export function optionWarnings(options: PoseDetectionPluginOptions | undefined): string[] {
+  if (typeof options !== 'object' || options === null) return [];
+  const warnings = Object.keys(options)
+    .filter((key) => !KNOWN.has(key))
+    .map((key) => `unknown plugin option "${key}", ignored. Known: ${[...KNOWN].join(', ')}.`);
+  const { cameraPermissionText, skipDownload } = options as Record<string, unknown>;
+  if (skipDownload !== undefined && typeof skipDownload !== 'boolean') {
+    warnings.push('"skipDownload" must be true or false without quotes, ignored.');
+  }
+  if (typeof cameraPermissionText === 'string' && cameraPermissionText.trim() === '') {
+    warnings.push('"cameraPermissionText" is empty. iOS needs a reason to show, so add one.');
+  }
+  return warnings;
+}
+
+function warnOnce(options: PoseDetectionPluginOptions | undefined): void {
+  for (const warning of optionWarnings(options)) {
+    if (warned.has(warning)) continue;
+    warned.add(warning);
+    console.warn(`react-native-pose-detection: ${warning}`);
+  }
+}
+
 export function resolveOptions(options: PoseDetectionPluginOptions | undefined): ResolvedOptions {
+  warnOnce(options);
   const model = resolveModel(options?.model ?? DEFAULT_MODEL);
 
   return {

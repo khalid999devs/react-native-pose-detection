@@ -12,6 +12,11 @@ type CameraNumbers = Pick<
   'targetFps' | 'maxPoses' | 'minConfidence' | 'smoothing' | 'data' | 'overlay'
 >;
 
+/** Native takes an integer, and iOS drops a fraction it cannot convert. The bounds are past every limit. */
+export function toWhole(value: number | undefined): number | undefined {
+  return typeof value === 'number' ? Math.trunc(Math.min(Math.max(value, -1), 1000)) : value;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -68,10 +73,10 @@ export function assertValidCameraNumbers(props: CameraNumbers): void {
 }
 
 export function validateFileOptions(
-  options: StaticOptions | VideoOptions | ExportOptions | undefined,
+  options: StaticOptions | VideoOptions | ExportOptions | null | undefined,
 ): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
-  if (options === undefined) return issues;
+  if (options === undefined || options === null) return issues;
   checkFields(
     options,
     ['maxPoses', 'fps', 'startMs', 'endMs', 'minConfidence', 'maxSize', 'quality'],

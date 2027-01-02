@@ -166,3 +166,15 @@ test('getState says the camera is off when resume could not turn it on', async (
   assert.equal(active(), true);
   await camera.unmount();
 });
+
+test('a fraction reaches native whole, and a misspelled prop is named once', async () => {
+  const props = { targetFps: 7.5, maxPoses: 1.5, delegate: 'GPU' } as unknown as PoseCameraProps;
+  let camera: Awaited<ReturnType<typeof mount>>;
+  const lines = await printed(async () => {
+    camera = await mount(props);
+    await camera.update({ ...props });
+  });
+  assert.equal(lines.length, 1);
+  assert.match(String(lines[0]?.[1]), /delegate is 'GPU'/);
+  await camera!.unmount();
+});

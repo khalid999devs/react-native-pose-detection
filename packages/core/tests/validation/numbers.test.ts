@@ -5,6 +5,7 @@ import { PoseConfigError } from '../../src/errors';
 import {
   assertValidCameraNumbers,
   assertValidFileOptions,
+  toWhole,
   validateCameraNumbers,
   validateFileOptions,
 } from '../../src/validation/numbers';
@@ -90,4 +91,15 @@ test('file options are checked the same way, overlay included', () => {
     ['options.fps', 'options.endMs', 'options.maxSize', 'options.overlay.lineWidth'],
   );
   assert.throws(() => assertValidFileOptions({ quality: Number.NaN }), PoseConfigError);
+});
+
+test('a fraction goes to native as a whole number, and a huge one stays an integer', () => {
+  assert.equal(toWhole(7.5), 7);
+  assert.equal(toWhole(0.5), 0);
+  assert.equal(toWhole(1e12), 1000);
+  assert.equal(toWhole(undefined), undefined);
+});
+
+test('null options are no options', () => {
+  assert.deepStrictEqual(validateFileOptions(null), []);
 });
