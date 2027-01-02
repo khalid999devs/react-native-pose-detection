@@ -2,7 +2,7 @@
   "name": "react-native-pose-detection",
   "version": "0.2.2",
   "type": "commonjs",
-  "description": "Real-time pose detection for React Native and Expo. 33 landmarks, iOS and Android, powered by MediaPipe.",
+  "description": "Real-time pose detection and pose estimation for React Native and Expo. Camera view with skeleton overlay, 33 landmarks, joint angles and rep counting on iOS and Android, powered by MediaPipe.",
   "main": "build/index.js",
   "types": "build/index.d.ts",
   "exports": {
@@ -33,6 +33,7 @@
     "cli/index.js",
     "app.plugin.js",
     "expo-module.config.json",
+    "skills",
     "CHANGELOG.md",
     "README.md",
     "LICENSE"
@@ -55,12 +56,14 @@
     "motion-tracking",
     "mediapipe",
     "mediapipe-pose",
+    "pose-landmarker",
     "blazepose",
     "landmarks",
     "computer-vision",
     "fitness",
     "fitness-app",
     "rep-counter",
+    "joint-angles",
     "expo-module",
     "react-native-camera",
     "on-device",
@@ -89,9 +92,10 @@
     "@types/node": "^26.2.0",
     "expo": "~58.1.3",
     "react": "19.3.0",
-    "react-native": "0.88.2"
+    "react-native": "0.88.2",
+    "react-test-renderer": "19.3.0"
   },
   "engines": {
-    "node": ">=22.22.1"
+    "node": "^20.19.4 || ^22.13.0 || >=24.3.0"
   }
 }
