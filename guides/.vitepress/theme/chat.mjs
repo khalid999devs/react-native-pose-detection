@@ -214,18 +214,24 @@ export async function openChat() {
   if (matchMedia('(pointer: fine)').matches) (await inPanel('textarea'))?.focus();
 }
 
-/** Opens the chat and asks one of the sample questions, by pressing the panel's own button for it. */
-export async function askQuestion(question) {
+/**
+ * Opens the chat with a question typed in. The reader sends it: the free answers are only for a person who used the
+ * panel, and its note on where a question goes comes first.
+ */
+export async function writeQuestion(question) {
   await openChat();
-  if (!blocked) (await inPanel('button', question))?.click();
+  if (blocked) return;
+  const field = await inPanel('textarea');
+  if (!field) return;
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(field, question);
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  field.focus();
 }
 
 // The panel draws itself some time after it opens.
-async function inPanel(selector, words) {
+async function inPanel(selector) {
   for (let tries = 0; tries < 60; tries += 1) {
-    const found = [...(chat.shadowRoot?.querySelectorAll(selector) ?? [])].find(
-      (node) => !words || node.textContent.trim() === words,
-    );
+    const found = chat.shadowRoot?.querySelector(selector);
     if (found) return found;
     await new Promise((resolve) => setTimeout(resolve, 50));
   }

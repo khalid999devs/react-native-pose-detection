@@ -4,7 +4,7 @@ import { useData, withBase } from 'vitepress';
 import CodeLines from './CodeLines.vue';
 import CopyCommand from './CopyCommand.vue';
 import DemoStage from './DemoStage.vue';
-import { QUESTIONS, askQuestion, openChat, prepareChat } from './chat.mjs';
+import { QUESTIONS, writeQuestion, openChat, prepareChat } from './chat.mjs';
 
 const { theme } = useData();
 
@@ -99,7 +99,7 @@ const REASONS = [
                   aria-haspopup="dialog"
                   @pointerenter="prepareChat"
                   @focus="prepareChat"
-                  @click="askQuestion(question)"
+                  @click="writeQuestion(question)"
                 >
                   {{ question }}
                 </button>
