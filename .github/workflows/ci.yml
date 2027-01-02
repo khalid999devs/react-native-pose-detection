@@ -20,7 +20,8 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Not on main: GitHub draws a cancelled run as a failing badge until the next one ends.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   code:
@@ -28,12 +29,12 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        # 22 is the floor declared in engines, 24 is what .nvmrc pins for development. Both are
-        # exercised so the floor is a tested promise rather than a guess.
+        # 22.22.1 is the oldest the repository's own tools accept, 24 is what .nvmrc pins. What an
+        # app needs is lower, and the package job checks that.
         node: ['22.22.1', '24']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
           cache: npm
@@ -49,7 +50,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
@@ -57,7 +58,8 @@ jobs:
         env:
           KTLINT_VERSION: '1.8.0'
         run: |
-          curl -sSLO "https://github.com/pinterest/ktlint/releases/download/${KTLINT_VERSION}/ktlint"
+          curl -fsSLO "https://github.com/pinterest/ktlint/releases/download/${KTLINT_VERSION}/ktlint"
+          echo "a3fd620207d5c40da6ca789b95e7f823c54e854b7fade7f613e91096a3706d75  ktlint" | sha256sum -c
           chmod +x ktlint
           sudo mv ktlint /usr/local/bin/ktlint
       - run: ktlint 'packages/core/android/**/*.kt'
@@ -84,7 +86,7 @@ jobs:
         node: ['22.22.1', '24']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
           cache: npm
@@ -130,13 +132,18 @@ jobs:
           mkdir -p /tmp/tarball
           tar -xzf /tmp/react-native-pose-detection-*.tgz -C /tmp/tarball
           node /tmp/tarball/package/cli/index.js --help
+      # The floor in the package's engines, and the oldest Node that React Native 0.85 accepts.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '20.19.4'
+      - run: node /tmp/tarball/package/cli/index.js --help
 
   security:
     name: 'Security: audit and licenses'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -151,11 +158,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
-      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
@@ -185,7 +192,7 @@ jobs:
         working-directory: example/expo/android
         run: ./gradlew :app:assembleDebug --no-daemon
 
-      - name: Assert the APK carries every ABI and exactly one model
+      - name: Assert every ABI, exactly one model and 16 KB pages in the APK
         working-directory: example/expo
         run: |
           apk=$(find android/app/build/outputs/apk/debug -name '*.apk' | head -1)
@@ -194,6 +201,7 @@ jobs:
               || { echo "missing $abi"; exit 1; }
           done
           test "$(unzip -l "$apk" | grep -c '\.task$')" -eq 1
+          "$GITHUB_WORKSPACE/scripts/check-page-size.sh" "$apk"
 
       # Expo SDK 58 shrinks release builds by default, and a class R8 renames only fails at runtime.
       - name: Build a shrunk release and assert R8 kept what MediaPipe finds by name
@@ -210,11 +218,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
-      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
@@ -251,7 +259,7 @@ jobs:
         working-directory: example/bare/android
         run: ./gradlew :app:assembleDebug --no-daemon
 
-      - name: Assert the APK carries every ABI and exactly one model
+      - name: Assert every ABI, exactly one model and 16 KB pages in the APK
         working-directory: example/bare
         run: |
           apk=$(find android/app/build/outputs/apk -name '*.apk' | head -1)
@@ -260,6 +268,7 @@ jobs:
               || { echo "missing $abi"; exit 1; }
           done
           test "$(unzip -l "$apk" | grep -c '\.task$')" -eq 1
+          "$GITHUB_WORKSPACE/scripts/check-page-size.sh" "$apk"
 
       # Autolinking is the whole reason this app exists: no config plugin ran, so if the module
       # is not on the app's classpath, nothing else here would have noticed.
@@ -274,7 +283,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -309,9 +318,10 @@ jobs:
           # The resource has to be in the target as well as on disk, or it is not in the bundle.
           grep -q 'pose_landmarker_full.task' PoseDetection.xcodeproj/project.pbxproj
 
+      # CocoaPods' server is out of reach for a minute now and then, so one more try before failing.
       - name: Pods
         working-directory: example/expo/ios
-        run: pod install
+        run: pod install || { sleep 60; pod install --repo-update; }
 
       - name: Build
         working-directory: example/expo/ios
@@ -340,7 +350,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -376,7 +386,7 @@ jobs:
 
       - name: Pods
         working-directory: example/bare/ios
-        run: pod install
+        run: pod install || { sleep 60; pod install --repo-update; }
 
       # The lock is committed, so a resolve that changes it means a transitive pod moved under a
       # constraint that was supposed to pin it.
@@ -442,7 +452,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm

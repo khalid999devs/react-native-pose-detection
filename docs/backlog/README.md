@@ -9,7 +9,7 @@ says what to change, where, and how it is checked. Work that is merged and not y
 | File | What is in it | Ships in |
 | --- | --- | --- |
 | [next-patch.md](./next-patch.md) | Small fixes that change no native binary | the next patch, or any time |
-| [native.md](./native.md) | Native upgrades, and changes only a phone can prove | a release of their own, after a device run |
+| [native.md](./native.md) | Native upgrades and fixes, and changes only a phone can prove | a release of their own, after a device run |
 | [features.md](./features.md) | New capabilities and new API | 0.3.0 and later |
 | [waiting.md](./waiting.md) | Items blocked on Expo, React Native, GitHub or another project | when that project moves |
 
@@ -22,7 +22,7 @@ marks the small ones.
 ## Picking an item
 
 - **Claim it first.** Comment on the item's issue. If it has none, open one or a draft pull request
-  with its ID, such as `CI-1`, so that two people don't do the same work. Put the ID in the pull request's description too.
+  with its ID, such as `CI-4`, so that two people don't do the same work. Put the ID in the pull request's description too.
 - **Follow the contributor rules.** Branches, commits, and what must pass are in
   [contributing](../contributing.md). Run `npm run check` before you push.
 - **Native changes need a device.** Changes to Kotlin, Swift or a native dependency must pass on an
