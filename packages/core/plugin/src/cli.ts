@@ -3,7 +3,18 @@ import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import type { Check } from './checks';
-import { checkExpoMatchesReactNative, fail, pass, readIfPresent, skip } from './checks';
+import {
+  ANDROID_WIRING,
+  IOS_WIRING,
+  checkCameraText,
+  checkExpoMatchesReactNative,
+  checkExpoWiring,
+  fail,
+  minSdkIn,
+  pass,
+  readIfPresent,
+  skip,
+} from './checks';
 import { DEFAULT_CACHE_DIR, clearCache, ensureModel, sha256OfFile } from './download';
 import {
   DEFAULT_ANDROID_PROJECT,
@@ -290,8 +301,7 @@ async function checkMinSdk(projectRoot: string, android: AndroidProject): Promis
     return skip(label, `no build.gradle or gradle.properties in ${android.sourceDir}/`);
   }
 
-  const text = sources.join('\n');
-  const found = /(?:minSdkVersion\s*=\s*|android\.minSdkVersion\s*=\s*)(\d+)/.exec(text)?.[1];
+  const found = minSdkIn(sources.join('\n'));
 
   if (found === undefined) {
     return skip(label, 'resolved by the Expo Gradle plugin, not readable from the project');
@@ -334,16 +344,24 @@ function pbxReferences(body: string): string[] {
   );
 }
 
-/** The app target, which is not always the first one: a widget or a test target can precede it. */
-function applicationTarget(pbxproj: string): string | null {
-  const targets = pbxSection(pbxproj, 'PBXNativeTarget');
+/**
+ * App targets in the order the project lists them, which is how the installer picks the first. The
+ * section itself is sorted by UUID. An App Clip or a watch app has a longer product type.
+ */
+function applicationTargets(pbxproj: string): string[] {
+  const section = pbxSection(pbxproj, 'PBXNativeTarget');
+  const order =
+    /\btargets = \(([\s\S]*?)\n\s*\);/.exec(pbxSection(pbxproj, 'PBXProject'))?.[1] ?? '';
+  const uuids = new Set([...pbxReferences(order), ...pbxReferences(section)]);
 
-  for (const uuid of pbxReferences(targets)) {
-    const body = pbxObject(targets, uuid);
-    if (body === null || !body.includes('isa = PBXNativeTarget')) continue;
-    if (/productType = "?com\.apple\.product-type\.application"?/.test(body)) return uuid;
-  }
-  return null;
+  return [...uuids].filter((uuid) => {
+    const body = pbxObject(section, uuid);
+    return (
+      body !== null &&
+      body.includes('isa = PBXNativeTarget') &&
+      /productType = "?com\.apple\.product-type\.application"?;/.test(body)
+    );
+  });
 }
 
 function buildConfigurationList(body: string | null): string | undefined {
@@ -372,9 +390,9 @@ function checkDeploymentTarget(pbxproj: string | null): Check {
   const label = 'iOS deployment target 16.4';
   if (pbxproj === null) return skip(label, 'no Xcode project, run prebuild first');
 
-  const appUuid = applicationTarget(pbxproj);
+  const appUuid = applicationTargets(pbxproj)[0];
   const targetBody =
-    appUuid === null ? null : pbxObject(pbxSection(pbxproj, 'PBXNativeTarget'), appUuid);
+    appUuid === undefined ? null : pbxObject(pbxSection(pbxproj, 'PBXNativeTarget'), appUuid);
   const values = deploymentTargetsOf(pbxproj, buildConfigurationList(targetBody));
 
   // A target that sets nothing inherits the project-level value.
@@ -400,17 +418,31 @@ function checkDeploymentTarget(pbxproj: string | null): Check {
 async function checkXcodeRegistration(
   pbxproj: string | null,
   resourcesDir: string,
-): Promise<Check> {
+): Promise<Check[]> {
   const label = 'model in the app target';
-  if (pbxproj === null) return skip(label, 'no Xcode project, run prebuild first');
+  if (pbxproj === null) return [skip(label, 'no Xcode project, run prebuild first')];
 
   const fileName = (await findInstalledModels(resourcesDir))[0];
-  if (fileName === undefined) return skip(label, 'no model installed to look for');
+  if (fileName === undefined) return [skip(label, 'no model installed to look for')];
 
-  const appUuid = applicationTarget(pbxproj);
-  const body = appUuid === null ? null : pbxObject(pbxSection(pbxproj, 'PBXNativeTarget'), appUuid);
-  if (body === null) return skip(label, 'no application target in the Xcode project');
+  const section = pbxSection(pbxproj, 'PBXNativeTarget');
+  const [app, ...others] = applicationTargets(pbxproj).map(
+    (uuid) => pbxObject(section, uuid) ?? '',
+  );
+  if (app === undefined) return [skip(label, 'no application target in the Xcode project')];
 
+  const checks = [checkTargetBuilds(pbxproj, app, fileName)];
+  for (const other of others) {
+    // A second app may have no camera, so this is for its author to decide.
+    if (checkTargetBuilds(pbxproj, other, fileName).status !== 'fail') continue;
+    const name = /\bname = "?([^";]+)"?;/.exec(other)?.[1] ?? 'another app target';
+    checks.push(skip(label, `${name} does not include it. Tick it in Xcode if that app needs it`));
+  }
+  return checks;
+}
+
+function checkTargetBuilds(pbxproj: string, body: string, fileName: string): Check {
+  const label = 'model in the app target';
   const phases = pbxSection(pbxproj, 'PBXResourcesBuildPhase');
   for (const uuid of pbxReferences(body)) {
     const phase = pbxObject(phases, uuid);
@@ -451,6 +483,16 @@ async function doctorCommand(): Promise<number> {
 
   const checks: Check[] = [await checkExpoMatchesReactNative(projectRoot)];
 
+  if (hasAndroid) {
+    const settings = join(projectRoot, android.sourceDir, 'settings.gradle');
+    const source = (await readIfPresent(settings)) ?? (await readIfPresent(`${settings}.kts`));
+    checks.push(checkExpoWiring(`${android.sourceDir}/settings.gradle`, source, ANDROID_WIRING));
+  }
+  if (hasIos) {
+    const podfile = await readIfPresent(join(projectRoot, 'ios', 'Podfile'));
+    checks.push(checkExpoWiring('ios/Podfile', podfile, IOS_WIRING));
+  }
+
   checks.push(
     ...(hasAndroid
       ? await checkInstalledModel(
@@ -473,7 +515,7 @@ async function doctorCommand(): Promise<number> {
 
     const resourcesDir = iosResourcesDir(projectRoot, projectName);
     checks.push(...(await checkInstalledModel(resourcesDir, `ios/${projectName}/Resources`)));
-    checks.push(await checkXcodeRegistration(pbxproj, resourcesDir));
+    checks.push(...(await checkXcodeRegistration(pbxproj, resourcesDir)));
 
     const stray = await findInstalledModels(join(projectRoot, 'ios', projectName));
     if (stray.length > 0) {
@@ -506,13 +548,7 @@ async function doctorCommand(): Promise<number> {
 
   if (projectName !== null) {
     const plist = await readIfPresent(join(projectRoot, 'ios', projectName, 'Info.plist'));
-    checks.push(
-      plist === null
-        ? skip('NSCameraUsageDescription', 'no Info.plist, run prebuild first')
-        : plist.includes('NSCameraUsageDescription')
-          ? pass('NSCameraUsageDescription', 'Info.plist')
-          : fail('NSCameraUsageDescription', 'missing from Info.plist'),
-    );
+    checks.push(checkCameraText(plist, pbxproj));
   }
 
   return report(checks);
