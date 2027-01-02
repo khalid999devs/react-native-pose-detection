@@ -198,8 +198,15 @@ button.copy.copied::after {
 .VPFooter .message {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 28px;
+  gap: 4px 0;
   justify-content: center;
+}
+
+@media (min-width: 480px) {
+  .VPFooter .message span + span::before {
+    margin: 0 10px;
+    content: '·' / '';
+  }
 }
 
 .VPFooter .heart {

@@ -410,7 +410,7 @@ export default {
       message:
         '<span>MIT licensed</span><span>Developed with ' +
         '<svg class="heart" role="img" aria-label="love" viewBox="0 0 24 24" width="16" height="16"><path d="M12 20.5S3.5 15.4 3.5 9.3A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.5c0 6.1-8.5 11.2-8.5 11.2z"/></svg>' +
-        ` by <a href="${AUTHOR.url}">${AUTHOR.name}</a></span>`,
+        ` by <a href="${AUTHOR.url}" target="_blank" rel="noopener">${AUTHOR.name}</a></span>`,
     },
   },
 };
