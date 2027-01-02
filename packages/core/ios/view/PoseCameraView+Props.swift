@@ -100,7 +100,7 @@ extension PoseCameraView {
       return
     }
     // Not on every change, or a parent that renders often would repeat a fatal error.
-    let retry = failedFacing != nil && failedFacing != propFacing
+    let retry = failedRequest != nil && failedRequest != cameraRequest()
     if geometryChanged || retry {
       restartSession()
       return
@@ -125,6 +125,10 @@ extension PoseCameraView {
     guard overlayEnabled != overlayOn.value else { return }
     overlayOn.value = overlayEnabled
     if !overlayEnabled { overlayView.clearPose() }
+  }
+
+  func cameraRequest() -> CameraRequest {
+    return CameraRequest(facing: propFacing, profile: propProfile, preview: propPreview, analysis: propAnalysis)
   }
 
   func resolveFacing() -> Facing {

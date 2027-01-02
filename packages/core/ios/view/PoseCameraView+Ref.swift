@@ -41,6 +41,8 @@ extension PoseCameraView {
       },
       onFailed: { [weak self] code, error in
         let message = error?.localizedDescription ?? "The camera could not be switched."
+        // The old lens did not come back either, so no camera is running.
+        if code == .cameraUnavailable { self?.failedRequest = self?.cameraRequest() }
         self?.emitError(code, message)
         onFailed?(message)
       }

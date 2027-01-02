@@ -32,7 +32,8 @@ public class PoseCameraView: ExpoView {
   static let awayReleaseSeconds: TimeInterval = 30
 
   static let gpuFailureLimit = 3
-  static let gpuFailureWindowMs: Int64 = 1_000
+  /// Long enough for three failures at one frame a second.
+  static let gpuFailureWindowMs: Int64 = 4_000
 
   /// A rebuilt landmarker that fails again this soon was not helped by the rebuild.
   static let rebuildWindowMs: Int64 = 60_000
@@ -222,8 +223,8 @@ public class PoseCameraView: ExpoView {
   var pausedByRef = false
   var backgrounded = false
 
-  /// The `facing` the camera last failed with, or nil. Only another one is tried again.
-  var failedFacing: String?
+  /// What the camera last failed with, or nil. Only another request is tried again.
+  var failedRequest: CameraRequest?
 
   public required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)

@@ -28,13 +28,13 @@ extension PoseCameraView {
     applyPerformance(reason: nil)
 
     started = true
-    failedFacing = nil
+    failedRequest = nil
     camera.setAnalyzerEnabled(true)
     camera.start(
       facing: resolveFacing(),
       onBound: { [weak self] in
         guard let self = self else { return }
-        self.failedFacing = nil
+        self.failedRequest = nil
         self.syncOverlayMirroring()
         self.applyDetectionState()
         self.emitReadyOnce()
@@ -46,7 +46,7 @@ extension PoseCameraView {
   }
 
   func cameraFailed(_ code: ErrorCode, _ error: Error?) {
-    failedFacing = propFacing
+    failedRequest = cameraRequest()
     emitError(code, error)
   }
 
@@ -316,4 +316,12 @@ extension PoseCameraView {
       return true
     }
   }
+}
+
+/// The props a camera is started with.
+struct CameraRequest: Equatable {
+  let facing: String
+  let profile: Profile
+  let preview: String
+  let analysis: String
 }
