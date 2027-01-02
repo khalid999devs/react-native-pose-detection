@@ -194,6 +194,21 @@ button.copy.copied::after {
   padding: 16px 0;
 }
 
+/* The footer: the license and the author, on one line where they fit */
+.VPFooter .message {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  justify-content: center;
+}
+
+.VPFooter .heart {
+  display: inline-block;
+  margin: 0 2px;
+  fill: #e5484d;
+  vertical-align: -3px;
+}
+
 /* The smallest phones have no room for the full title size. */
 @media (max-width: 359px) {
   .VPNavBarTitle .title {
