@@ -1,5 +1,20 @@
 # Contributing
 
+Thank you for looking here. Anyone can take part, and none of these needs permission first:
+
+- **Report a bug or suggest something:** [open an issue](https://github.com/khalid999devs/react-native-pose-detection/issues/new/choose).
+- **Ask a question or show what you built:**
+  [start a discussion](https://github.com/khalid999devs/react-native-pose-detection/discussions).
+- **Help without writing code:** [share the frame rate of your
+  phone](https://github.com/khalid999devs/react-native-pose-detection/issues/33).
+- **Fix or improve something:** send a pull request. For a wording change in the guides, the pencil on
+  the file's GitHub page is enough. For a large change, open an issue first, so that we agree on the
+  direction before you spend your time.
+
+Not sure where to start? These are
+[good first issues](https://github.com/khalid999devs/react-native-pose-detection/issues?q=is%3Aopen%20label%3A%22good%20first%20issue%22),
+and the [backlog](backlog/README.md) has the larger ones. The rest of this page is for changes to the code.
+
 ## Setup
 
 Node **22.22.1 or newer** (`.nvmrc` pins 24). The lint and spell tooling requires it.
