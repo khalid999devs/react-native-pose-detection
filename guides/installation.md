@@ -119,7 +119,8 @@ things to check after it, as of version 0.18.3:
 
 - **iOS on React Native 0.88.** A new app from the React Native CLI starts from `SceneDelegate.swift`,
   which the installer does not convert yet. Create the app from Expo's bare template instead, as
-  above. An app upgraded from an older version, with no `SceneDelegate.swift`, is not affected.
+  above. An app upgraded from an older version, with no `SceneDelegate.swift`, converts fine, but
+  needs the [scene delegate below](#scene-delegate) before you build it with Xcode 27.
 
 To make the edits by hand, or to check what the installer did, follow the rest of this section. A
 working copy of all of them is [`example/bare`](../example/bare), which CI builds on every push that
@@ -227,8 +228,9 @@ import React
 import ReactAppDependencyProvider
 
 @main
-class AppDelegate: ExpoAppDelegate {
+class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
   var window: UIWindow?
+  let reactNativeFactoryModuleName = "YourApp"
   var reactNativeDelegate: ExpoReactNativeFactoryDelegate?
   var reactNativeFactory: RCTReactNativeFactory?
 
@@ -241,9 +243,6 @@ class AppDelegate: ExpoAppDelegate {
     delegate.dependencyProvider = RCTAppDependencyProvider()
     reactNativeDelegate = delegate
     reactNativeFactory = factory
-
-    window = UIWindow(frame: UIScreen.main.bounds)
-    factory.startReactNative(withModuleName: "YourApp", in: window, launchOptions: launchOptions)
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 }
@@ -264,8 +263,52 @@ class ReactNativeDelegate: ExpoReactNativeFactoryDelegate {
 ```
 
 `internal import` matches how Expo's generated module provider imports it; a plain `import Expo`
-fails to compile against it. [`example/bare`](../example/bare/ios/PoseExampleBare/AppDelegate.swift)
-has the full file.
+fails to compile against it.
+
+#### Scene delegate
+
+iOS 27 closes an app built with Xcode 27 at launch unless it starts from a scene delegate. Add
+`SceneDelegate.swift` to the app target in Xcode. It opens the window and starts React Native:
+
+```swift
+internal import Expo
+
+@objc(SceneDelegate)
+class SceneDelegate: ExpoAppSceneDelegate {}
+```
+
+And name it in `Info.plist`:
+
+```xml
+<key>UIApplicationSceneManifest</key>
+<dict>
+  <key>UIApplicationSupportsMultipleScenes</key>
+  <false/>
+  <key>UISceneConfigurations</key>
+  <dict>
+    <key>UIWindowSceneSessionRoleApplication</key>
+    <array>
+      <dict>
+        <key>UISceneConfigurationName</key>
+        <string>Default Configuration</string>
+        <key>UISceneDelegateClassName</key>
+        <string>SceneDelegate</string>
+      </dict>
+    </array>
+  </dict>
+</dict>
+```
+
+**On Expo SDK 56** there is no `ExpoAppSceneDelegate`, so build with Xcode 26. Leave out the scene
+delegate, `ExpoReactNativeFactoryProvider` and `reactNativeFactoryModuleName`, and start React Native in
+`AppDelegate.swift`, above its `return super`:
+
+```swift
+window = UIWindow(frame: UIScreen.main.bounds)
+factory.startReactNative(withModuleName: "YourApp", in: window, launchOptions: launchOptions)
+```
+
+[`example/bare`](../example/bare/ios/PoseExampleBare) has all of these files.
 
 ### Android
 

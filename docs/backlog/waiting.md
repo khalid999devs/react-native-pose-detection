@@ -1,7 +1,7 @@
 # Waiting on others
 
 Items blocked on another project. Each says what to watch and what to do once it moves. Last
-checked 2026-12-14, and COMPAT-2 and IOS-2 on 2027-01-02.
+checked 2026-12-14, and COMPAT-2 on 2027-01-02.
 
 - [ ] **COMPAT-2 · P1 · Expo SDK 59 and React Native 0.89.**
   - **Now:** SDK 59 is in beta (`expo@next` is 59.0.7) and pairs with React Native 0.89, which is
@@ -32,11 +32,6 @@ checked 2026-12-14, and COMPAT-2 and IOS-2 on 2027-01-02.
        `example/bare`, drop the `sourceURL(for:)` override from `AppDelegate.swift` and `fabricEnabled`
        from `MainActivity.kt`, both gone in 0.89. The installation guide keeps `fabricEnabled` for
        React Native 0.85 and 0.86.
-- [ ] **IOS-2 · P1 · A scene delegate for the bare example.**
-  - **By April 2027.** From then on App Store Connect takes only apps built with the iOS 27 SDK, and an
-    app built with it fails to launch without scenes. React Native's 0.88 template already does, and Expo
-    ships `ExpoAppSceneDelegate` for it. With Xcode 26 the current `AppDelegate` still works.
-  - Update the `AppDelegate.swift` block in `guides/installation.md` in the same change.
 - [ ] **UPSTREAM-2 · P3 · Two gaps in `install-expo-modules` 0.18.3.**
   - Its `cliFile` line fails Android release builds when npm nests `@expo/cli`, and it does not convert
     the `SceneDelegate.swift` of React Native 0.88's template. Expo's `main` branch already has

@@ -169,6 +169,12 @@ installs it, about 8.5 GB.
 The MediaPipe pin is settled: `MediaPipeTasksVision 0.10.35`, the same version Android uses, and
 it resolves from CocoaPods trunk. See [ADR 0007](../docs/adr/0007-pin-mediapipe-0-10-35.md).
 
+## A bare iOS app closes at launch, built with Xcode 27
+
+The crash report names `UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption`. iOS 27 does this
+to any app built with Xcode 27 that has no scene delegate, with or without this package. Add
+[the scene delegate](./installation.md#scene-delegate). Expo apps get theirs from `npx expo prebuild`.
+
 ## `minSdkVersion` error on Android
 
 This package builds with `minSdkVersion` 24 or higher. In `android/build.gradle`:
