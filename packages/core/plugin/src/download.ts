@@ -1,7 +1,17 @@
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, open, readdir, rename, rm, stat, utimes } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import {
+  mkdir,
+  open,
+  readFile,
+  readdir,
+  readlink,
+  rename,
+  rm,
+  stat,
+  utimes,
+} from 'node:fs/promises';
+import { homedir, hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -91,13 +101,24 @@ function messageOf(error: unknown): string {
 /** A response that arrived and was wrong. Another attempt would produce the same answer. */
 class FatalTransferError extends Error {}
 
+/** npm uses a proxy from these variables and Node's fetch does not, so the install worked. */
+function proxyHint(): string {
+  const proxied = Boolean(process.env['HTTPS_PROXY'] || process.env['https_proxy']);
+  if (!proxied || process.env['NODE_USE_ENV_PROXY'] === '1') return '';
+  return (
+    `\nHTTPS_PROXY is set, and Node uses it only when NODE_USE_ENV_PROXY=1 is set too ` +
+    `(Node 22.21 or newer).`
+  );
+}
+
 function transferFailure(model: ModelEntry, target: string, cause: unknown): Error {
   return new Error(
     `Downloading ${model.fileName} failed: ${messageOf(cause)}\n` +
       `  url:   ${model.url}\n` +
       `  cache: ${target}\n` +
       `If this machine has no network access, place the file at the cache path above, or ` +
-      `vendor it and set skipDownload.`,
+      `vendor it and set skipDownload.` +
+      proxyHint(),
     { cause },
   );
 }
@@ -112,18 +133,37 @@ async function ageOf(filePath: string): Promise<number | null> {
   }
 }
 
+/** Names where a pid is valid: containers can share a hostname and a cache, but not their processes. */
+async function pidScope(): Promise<string> {
+  const namespace = await readlink('/proc/self/ns/pid').catch(() => '');
+  return `${hostname()} ${namespace}`.trim();
+}
+
+/** Only ever true for a lock taken where this process can see its holder. */
+async function holderIsGone(lockPath: string, scope: string): Promise<boolean> {
+  const [pid, lockScope] = (await readFile(lockPath, 'utf8').catch(() => '')).split('\n');
+  if (lockScope !== scope || !/^[1-9]\d*$/.test(pid ?? '')) return false;
+  try {
+    process.kill(Number(pid), 0);
+    return false;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ESRCH';
+  }
+}
+
 /**
  * The cache is one shared per-user directory, so two prebuilds would otherwise append into the
  * same `.part` and the loser would corrupt the file the winner already verified.
  */
 async function acquireCacheLock(cachePath: string, fileName: string): Promise<LockRelease> {
   const lockPath = `${cachePath}.lock`;
+  const scope = await pidScope();
   let waiting = false;
 
   for (;;) {
     try {
       const handle = await open(lockPath, 'wx');
-      await handle.writeFile(`${process.pid}\n`);
+      await handle.writeFile(`${process.pid}\n${scope}\n`);
       await handle.close();
 
       // The heartbeat keeps a slow download's lock fresh, so only a dead holder's looks stale.
@@ -144,7 +184,7 @@ async function acquireCacheLock(cachePath: string, fileName: string): Promise<Lo
     const age = await ageOf(lockPath);
     if (age === null) continue;
 
-    if (age > LOCK_STALE_MS) {
+    if (age > LOCK_STALE_MS || (await holderIsGone(lockPath, scope))) {
       log.warn(`removing a download lock left behind by another process (${lockPath})`);
       await rm(lockPath, { force: true });
       continue;
@@ -192,7 +232,11 @@ async function transfer(model: ModelEntry, partial: string): Promise<void> {
   try {
     const response = await fetch(model.url, { headers, signal: controller.signal });
     if (!response.ok) {
-      throw new FatalTransferError(`the server answered HTTP ${response.status}`);
+      const message = `the server answered HTTP ${response.status}`;
+      // A busy server recovers, so these are retried and keep the partial file.
+      const busy = response.status === 408 || response.status === 429 || response.status >= 500;
+      await response.body?.cancel();
+      throw busy ? new Error(message) : new FatalTransferError(message);
     }
 
     const body = response.body;
@@ -291,6 +335,25 @@ async function downloadTo(model: ModelEntry, target: string): Promise<void> {
   await rename(partial, target);
 }
 
+/** Only for a download: a cache hit and `skipDownload` must work where nothing can be written. */
+async function openCache(
+  cacheDir: string,
+  cachePath: string,
+  fileName: string,
+): Promise<LockRelease> {
+  try {
+    await mkdir(cacheDir, { recursive: true });
+    return await acquireCacheLock(cachePath, fileName);
+  } catch (error) {
+    throw new Error(
+      `Could not write to the model cache ${cacheDir}: ${messageOf(error)}\n` +
+        `Name a folder that can be written to, with cacheDir in the config plugin or ` +
+        `--cache-dir on the command line.`,
+      { cause: error },
+    );
+  }
+}
+
 /** Verified model path, downloading if needed. `null` when `skipDownload` finds no copy. */
 export async function ensureModel(
   variant: ModelVariant | string,
@@ -299,8 +362,6 @@ export async function ensureModel(
   const model = resolveModel(String(variant));
   const cacheDir = options.cacheDir ?? DEFAULT_CACHE_DIR;
   const cachePath = join(cacheDir, model.fileName);
-
-  await mkdir(cacheDir, { recursive: true });
 
   const cached = await verifyFile(cachePath, model);
 
@@ -342,7 +403,7 @@ export async function ensureModel(
     );
   }
 
-  const release = await acquireCacheLock(cachePath, model.fileName);
+  const release = await openCache(cacheDir, cachePath, model.fileName);
   try {
     if (!options.force) {
       // Whoever held the lock may have been downloading this exact file.

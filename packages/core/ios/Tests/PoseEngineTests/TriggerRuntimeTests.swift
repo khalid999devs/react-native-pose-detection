@@ -8,6 +8,10 @@ private final class Switch: PoseCondition {
   func matches(_ frame: FrameContext) -> Bool {
     return on
   }
+
+  func sameAs(_ other: any PoseCondition) -> Bool {
+    return other as? Switch === self
+  }
 }
 
 final class TriggerRuntimeTests: XCTestCase {
@@ -253,5 +257,89 @@ final class TriggerRuntimeTests: XCTestCase {
     exit.on = true
     engine.evaluate(frame, nowMs: 1500, into: &fired)
     XCTAssertEqual(try XCTUnwrap(fired.first).count, 1)
+  }
+}
+
+// MARK: - A changed `triggers` prop
+
+extension TriggerRuntimeTests {
+  func testChangingAnotherTriggerKeepsARepInProgress() {
+    let engine = TriggerEngine()
+    var fired = [TriggerFiring]()
+    engine.setTriggers([spec(.cycle)])
+    enter.on = true
+    engine.evaluate(frame, nowMs: 1000, into: &fired)
+
+    // Between the two thresholds, on the way back.
+    enter.on = false
+    engine.setTriggers([spec(.cycle), spec(.enter, id: "other", exitCondition: Switch())])
+    engine.evaluate(frame, nowMs: 1100, into: &fired)
+    exit.on = true
+    engine.evaluate(frame, nowMs: 1200, into: &fired)
+
+    let reps = fired.filter { $0.id == "rep" }
+    XCTAssertEqual(reps.map(\.count), [1])
+    XCTAssertEqual(reps.first?.durationMs, 200)
+  }
+
+  func testChangingAnotherTriggerDoesNotFireEnterAgain() {
+    let engine = TriggerEngine()
+    var fired = [TriggerFiring]()
+    engine.setTriggers([spec(.enter, debounceMs: 5000)])
+    enter.on = true
+    engine.evaluate(frame, nowMs: 1000, into: &fired)
+
+    for step in 1...5 {
+      engine.setTriggers([spec(.enter, debounceMs: 5000), spec(.cycle, id: "other\(step)", exitCondition: Switch())])
+      engine.evaluate(frame, nowMs: 1000 + Int64(step) * 33, into: &fired)
+    }
+    XCTAssertEqual(fired.filter { $0.id == "rep" }.count, 1)
+  }
+
+  func testAChangedTriggerKeepsItsCountAndStartsItsStateOver() {
+    let engine = TriggerEngine()
+    var fired = [TriggerFiring]()
+    engine.setTriggers([spec(.cycle)])
+    enter.on = true
+    engine.evaluate(frame, nowMs: 1000, into: &fired)
+    enter.on = false
+    exit.on = true
+    engine.evaluate(frame, nowMs: 1100, into: &fired)
+    enter.on = true
+    exit.on = false
+    engine.evaluate(frame, nowMs: 1200, into: &fired)
+    fired.removeAll()
+
+    let changedExit = Switch()
+    changedExit.on = true
+    enter.on = false
+    engine.setTriggers([spec(.cycle, exitCondition: changedExit)])
+    engine.evaluate(frame, nowMs: 1300, into: &fired)
+    XCTAssertTrue(fired.isEmpty, "it was active under the old conditions, not these")
+
+    enter.on = true
+    engine.evaluate(frame, nowMs: 1400, into: &fired)
+    engine.evaluate(frame, nowMs: 1500, into: &fired)
+    XCTAssertEqual(fired.map(\.count), [2])
+  }
+
+  func testASpecParsedTwiceIsTheSameAndOneChangedNumberIsNot() throws {
+    func parsed(above: Double, debounceMs: Int = 0) throws -> TriggerSpec {
+      let raw: [Any] = [[
+        "id": "squat",
+        "enter": ["all": [
+          ["angle": "leftKnee", "below": 90],
+          ["any": [["landmarkY": "leftHip", "above": "leftKnee"], ["visibility": "leftHip", "above": 0.5]]]
+        ]],
+        "exit": ["any": [["angle": "leftKnee", "above": above], ["velocityY": "centerOfMass", "below": -1]]],
+        "debounceMs": debounceMs
+      ]]
+      return try XCTUnwrap(parseTriggers(raw).first)
+    }
+
+    let spec = try parsed(above: 160)
+    XCTAssertTrue(spec.sameAs(try parsed(above: 160)), "absent thresholds are NaN and still equal")
+    XCTAssertFalse(spec.sameAs(try parsed(above: 150)))
+    XCTAssertFalse(spec.sameAs(try parsed(above: 160, debounceMs: 100)))
   }
 }

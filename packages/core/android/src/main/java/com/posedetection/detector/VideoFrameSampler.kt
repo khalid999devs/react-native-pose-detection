@@ -51,7 +51,7 @@ internal class VideoFrameSampler(
     private var codec: MediaCodec? = null
     private var reader: FrameReader? = null
     private val rotation: Int
-    private val stepUs = MICROS_PER_SECOND / fps.coerceAtLeast(1)
+    private val stepUs = (MICROS_PER_SECOND / fps.coerceAtLeast(1)).coerceAtLeast(1)
     private val startUs: Long
     private val endUs: Long
     private val info = MediaCodec.BufferInfo()
@@ -66,7 +66,7 @@ internal class VideoFrameSampler(
     init {
         try {
             StaticDetection.openExtractor(extractor, context, uri)
-            val track = videoTrack(extractor) ?: throw decodeFailure("no video track in $uri")
+            val track = StaticDetection.videoTrack(extractor) ?: throw decodeFailure("no video track in $uri")
             val format = extractor.getTrackFormat(track)
             extractor.selectTrack(track)
 
@@ -79,8 +79,11 @@ internal class VideoFrameSampler(
                 }
             val lastMs = if (durationMs > 0) durationMs else Long.MAX_VALUE
             this.startMs = startMs.coerceIn(0L, lastMs)
-            this.endMs = if (endMs in 1..lastMs) endMs else lastMs
-            endUs = if (this.endMs == Long.MAX_VALUE) Long.MAX_VALUE else this.endMs * MICROS_PER_MILLI
+            val trimmed = endMs in 1..lastMs && endMs != Long.MAX_VALUE
+            this.endMs = if (trimmed) endMs else lastMs
+            // No limit without an `endMs`: a track that starts late can run past its stated duration.
+            val toEnd = !trimmed && this.startMs < lastMs
+            endUs = if (toEnd) Long.MAX_VALUE else this.endMs * MICROS_PER_MILLI
             startUs = this.startMs * MICROS_PER_MILLI
             slots = SampleSlots(startUs, endUs, stepUs)
 
@@ -122,6 +125,8 @@ internal class VideoFrameSampler(
     fun next(): Frame? {
         handedOut?.let { spare.addLast(it) }
         handedOut = null
+        // The time the caller spent on the last frame is not the decoder's.
+        lastOutputMs = SystemClock.elapsedRealtime()
         while (true) {
             val sample = slots.settled(outputDone)
             if (sample != null) {
@@ -129,7 +134,11 @@ internal class VideoFrameSampler(
                 return Frame(sample.item, sample.ptsUs / MICROS_PER_MILLI)
             }
             if (outputDone) return null
-            decodeOne()
+            try {
+                decodeOne()
+            } catch (error: IllegalStateException) {
+                throw decodeFailure(error.message ?: "the video could not be decoded")
+            }
         }
     }
 
@@ -137,12 +146,7 @@ internal class VideoFrameSampler(
         val codec = codec ?: return
         val reader = reader ?: return
         if (!inputDone) inputDone = feed(codec)
-        val index =
-            try {
-                codec.dequeueOutputBuffer(info, TIMEOUT_US)
-            } catch (error: IllegalStateException) {
-                throw decodeFailure(error.message ?: "the video could not be decoded")
-            }
+        val index = codec.dequeueOutputBuffer(info, TIMEOUT_US)
         if (index < 0) {
             if (SystemClock.elapsedRealtime() - lastOutputMs > STALL_MS) {
                 throw decodeFailure("the decoder stopped producing frames")
@@ -204,14 +208,6 @@ internal class VideoFrameSampler(
         spare.clear()
         handedOut?.recycle()
         handedOut = null
-    }
-
-    private fun videoTrack(extractor: MediaExtractor): Int? {
-        for (index in 0 until extractor.trackCount) {
-            val mime = extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME) ?: continue
-            if (mime.startsWith("video/")) return index
-        }
-        return null
     }
 
     private fun decodeFailure(message: String) = StaticDetectionError(ErrorCode.VIDEO_DECODE_FAILED, message)

@@ -42,6 +42,7 @@ extension PoseCameraView {
       let ticket = firing.wantsSnapshot
         ? frames.mintSnapshot(
           layout.scratch,
+          shape: layout,
           timestampMs: measurements.timestampMs,
           processingMs: measurements.processingMs
         )
@@ -67,15 +68,15 @@ extension PoseCameraView {
   }
 
   /// `deliver` only runs with a pose, so a batch buffered before somebody left flushes from here.
-  func flushOwedBatch() {
+  func flushOwedBatch(atOnce: Bool = false) {
     guard propMode == .batched else { return }
     let now = Monotonic.nowMs()
-    guard now - lastEmitMs.value >= propFlushMs.value, frames.hasBuffered else { return }
+    guard atOnce || now - lastEmitMs.value >= propFlushMs.value, frames.hasBuffered else { return }
     lastEmitMs.value = now
     tick()
   }
 
-  func deliver(_ scratch: [Float], timestampMs: Double, processingMs: Double) {
+  func deliver(_ layout: FrameShape, timestampMs: Double, processingMs: Double) {
     let mode = propMode
     let now = Monotonic.nowMs()
     let sinceEmit = now - lastEmitMs.value
@@ -84,13 +85,19 @@ extension PoseCameraView {
     switch mode {
     case .off: due = false
     case .live: due = true
-    case .throttled: due = sinceEmit >= propThrottleMs.value
-    case .batched: due = sinceEmit >= propFlushMs.value
+    case .throttled: due = Double(sinceEmit) + PoseCameraView.pacingJitterMs >= Double(propThrottleMs.value)
+    case .batched: due = sinceEmit >= propFlushMs.value || frames.nearlyFull
     }
 
     let buffered = mode == .live || mode == .batched || (mode == .throttled && due)
 
-    frames.submit(scratch, timestampMs: timestampMs, processingMs: processingMs, buffered: buffered)
+    frames.submit(
+      layout.scratch,
+      shape: layout,
+      timestampMs: timestampMs,
+      processingMs: processingMs,
+      buffered: buffered
+    )
 
     guard due, mode != .off else { return }
     lastEmitMs.value = now

@@ -41,6 +41,11 @@ final class PoseDetector {
   private static let dispatchSlots = 8
   private static let probeSize: CGFloat = 256
 
+  private static let releaseQueue = DispatchQueue(label: "com.posedetection.release", qos: .utility)
+  private static let releaseCheckSeconds = 0.1
+  /// A failed graph never answers, so the wait ends after five seconds.
+  private static let releaseChecks = 50
+
   private let landmarker: PoseLandmarker
   /// The landmarker holds its delegate weakly; this keeps the relay alive.
   private let relay: LiveStreamRelay?
@@ -57,8 +62,7 @@ final class PoseDetector {
   /// The analysis queue writes what MediaPipe's callback queue reads.
   private let lock = NSLock()
 
-  /// Clamped: one non-increasing timestamp kills LIVE_STREAM, and camera ones can repeat in a ms.
-  private var lastTimestamp = 0
+  private var inFlight = FramesInFlight()
 
   /// A ring, not one field: `detectAsync` returns early, so several frames can be in flight.
   private var dispatchTimestamps = [Int](repeating: 0, count: dispatchSlots)
@@ -84,7 +88,7 @@ final class PoseDetector {
   var lastTimestampMs: Int {
     lock.lock()
     defer { lock.unlock() }
-    return lastTimestamp
+    return inFlight.lastTimestamp
   }
 
   func dispatchNanos(for timestampMs: Int) -> UInt64 {
@@ -99,15 +103,24 @@ final class PoseDetector {
   @discardableResult
   func detect(image: MPImage, cameraTimestampMs: Int) throws -> Int {
     lock.lock()
-    let timestamp = max(cameraTimestampMs, lastTimestamp + 1)
-    lastTimestamp = timestamp
+    guard let timestamp = inFlight.send(atMs: cameraTimestampMs) else {
+      defer { lock.unlock() }
+      return inFlight.lastTimestamp
+    }
     let slot = dispatchCursor & (PoseDetector.dispatchSlots - 1)
     dispatchTimestamps[slot] = timestamp
     dispatchNanos[slot] = Monotonic.nowNanos()
     dispatchCursor = slot + 1
     lock.unlock()
 
-    try landmarker.detectAsync(image: image, timestampInMilliseconds: timestamp)
+    do {
+      try landmarker.detectAsync(image: image, timestampInMilliseconds: timestamp)
+    } catch {
+      lock.lock()
+      inFlight.refuse(timestamp)
+      lock.unlock()
+      throw error
+    }
     return timestamp
   }
 
@@ -119,9 +132,26 @@ final class PoseDetector {
     return try landmarker.detect(videoFrame: image, timestampInMilliseconds: timestampMs)
   }
 
-  /// ARC frees the landmarker; this stops a result in flight from reaching a view tearing down.
-  func shutdown() {
+  /// Every live detector ends here. MediaPipe frees its usage reporter before its graph stops, so a
+  /// landmarker freed with a frame inside crashes the app. Never on main: the reporter waits for the network.
+  func retire() {
     observer = nil
+    lock.lock()
+    inFlight.close()
+    lock.unlock()
+    PoseDetector.free(self, checksLeft: PoseDetector.releaseChecks)
+  }
+
+  /// Counted, not timed: a suspended app's clock runs on while the frame inside stands still.
+  private static func free(_ detector: PoseDetector, wasEmpty: Bool = false, checksLeft: Int) {
+    releaseQueue.asyncAfter(deadline: .now() + releaseCheckSeconds) {
+      detector.lock.lock()
+      let isEmpty = detector.inFlight.isEmpty
+      detector.lock.unlock()
+      // Empty twice, as the reporter is used once more just after the answer.
+      if checksLeft == 0 || (isEmpty && wasEmpty) { return }
+      free(detector, wasEmpty: isEmpty, checksLeft: checksLeft - 1)
+    }
   }
 }
 
@@ -132,6 +162,9 @@ extension PoseDetector {
       return
     }
     guard let result = result else { return }
+    lock.lock()
+    inFlight.answer(timestampMs)
+    lock.unlock()
     observer?.poseDetector(self, didDetect: result, timestampMs: timestampMs)
   }
 }

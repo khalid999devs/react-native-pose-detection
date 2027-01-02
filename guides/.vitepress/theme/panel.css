@@ -1,0 +1,145 @@
+/* The open chat in the look of the home page's camera view. chat.mjs adds this file inside the chat's shadow root. It
+   names classes of AI Connect 0.1.27, the version pinned there. A class that a later version renames falls back to the
+   chat's own look, so check this file when the version goes up. */
+
+.aic-panel .aic-head {
+  --aic-ink: #eef3f8;
+  --aic-muted: #a9b6c7;
+  --aic-surface: var(--ask-band);
+  --aic-ground: rgba(255, 255, 255, 0.1);
+  --aic-m-fill: rgba(255, 255, 255, 0.1);
+  --aic-focus: var(--ask-cyan);
+  --aic-cyan: var(--ask-cyan);
+  border: 0;
+  background: var(--ask-band);
+}
+
+.aic-panel .aic-head-title {
+  font-weight: 700;
+}
+
+.aic-panel .aic-head .aic-round:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* The camera view: what the chat is for, next to the figure from the home page. */
+.aic-panel .aic-intro {
+  display: flex;
+  align-items: center;
+  min-height: 196px;
+  margin: -22px -20px 0;
+  padding: 4px 176px 32px 20px;
+  background: var(--ask-figure) right 14px bottom 0 / auto 196px no-repeat var(--ask-band);
+  color: #eef3f8;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.14;
+  letter-spacing: -0.03em;
+  text-wrap: wrap;
+}
+
+.aic-panel .aic-free-intro {
+  max-width: none;
+  margin: 2px 0 0;
+  text-align: start;
+  text-wrap: pretty;
+}
+
+/* The chat's own line says the first answers are free, and not where the questions go. */
+.aic-panel .aic-free-intro::after {
+  content: ' They go to a model provider that may train on them, so leave private code out.';
+}
+
+/* The first questions, as one list. */
+.aic-panel .aic-suggestions {
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--aic-border);
+  border-radius: 16px;
+}
+
+.aic-panel .aic-suggestions li + li {
+  border-top: 1px solid var(--aic-border);
+}
+
+.aic-panel .aic-suggestion {
+  min-height: 54px;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.aic-panel .aic-suggestion:hover {
+  background: var(--aic-ground);
+  box-shadow: none;
+  transform: none;
+}
+
+.aic-panel .aic-suggestion:hover .aic-arrow {
+  color: var(--ask-link);
+}
+
+.aic-panel .aic-suggestion:focus-visible {
+  outline-offset: -3px;
+}
+
+/* The conversation: the reader's words in the library's navy, the guide at the end of an answer as a button. */
+.aic-panel .aic-question {
+  background: var(--ask-asked);
+  color: #ffffff;
+}
+
+.aic-panel .aic-answer .aic-code,
+.aic-panel .aic-answer pre {
+  background: var(--aic-ground);
+}
+
+.aic-panel .aic-answer a {
+  color: var(--ask-link);
+}
+
+.aic-panel .aic-answer > p:last-child > a:only-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 0 16px;
+  border: 1px solid var(--aic-border);
+  border-radius: 12px;
+  background: var(--aic-ground);
+  color: var(--aic-ink);
+  font-size: 15px;
+  text-decoration: none;
+}
+
+.aic-panel .aic-answer > p:last-child > a:only-child::after {
+  width: 7px;
+  height: 7px;
+  border: solid var(--ask-link);
+  border-width: 2px 2px 0 0;
+  content: '';
+  transform: rotate(45deg);
+}
+
+.aic-panel .aic-answer > p:last-child > a:only-child:hover {
+  border-color: var(--ask-link);
+}
+
+.aic-panel .aic-send {
+  border-radius: 12px;
+}
+
+.aic-panel .aic-send:not(:disabled) {
+  background: var(--ask-cyan);
+  color: var(--ask-night);
+}
+
+/* A short window, such as a phone on its side, keeps room for the questions. */
+@media (max-height: 600px) {
+  .aic-panel .aic-intro {
+    min-height: 124px;
+    padding-bottom: 20px;
+    background-size: auto 124px;
+    font-size: 23px;
+  }
+}

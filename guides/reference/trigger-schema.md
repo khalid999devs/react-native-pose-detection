@@ -92,11 +92,17 @@ ACTIVE + still matches → emit if 'while' (throttled)
   [types](./types.md#poseframe)
 - With `maxPoses > 1`, evaluation runs against the primary pose, largest bounding box, ties
   broken by distance from frame center
+- When a different person becomes the primary pose, a hold starts over. An active trigger stays active
 - `count` resets on unmount, **not** on camera switch
+- Changing the `triggers` prop keeps the whole state of a trigger whose `id` and settings are the
+  same: an active rep, a running hold, the debounce. The same `id` with different settings keeps only
+  `count` and starts from idle
 
 ## Validation
 
-Configs are validated in JavaScript before reaching native. These are errors, not silent failures:
+Configs are validated in JavaScript before reaching native. These are errors, not silent failures.
+A well-formed condition that no body can meet is not on the list, see
+[triggers → validation](../triggers.md#validation):
 
 - `triggers` that is not an array, or a trigger or a condition that is not an object
 - an unknown key anywhere on a trigger or a condition

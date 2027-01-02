@@ -25,6 +25,17 @@ struct TriggerSpec {
   let minDurationMs: Int64
   let snapshot: Bool
   let throttleMs: Int64
+
+  func sameAs(_ other: TriggerSpec) -> Bool {
+    return id == other.id
+      && emit == other.emit
+      && debounceMs == other.debounceMs
+      && minDurationMs == other.minDurationMs
+      && snapshot == other.snapshot
+      && throttleMs == other.throttleMs
+      && enter.sameAs(other.enter)
+      && exit.sameAs(other.exit)
+  }
 }
 
 /// Scalars only: a frame cannot ride an event, see ADR 0009.
@@ -51,9 +62,16 @@ final class TriggerRuntime {
   private var lastFireMs: Int64 = 0
   private var lastWhileMs: Int64 = 0
 
-  init(spec: TriggerSpec, initialCount: Int = 0) {
+  init(spec: TriggerSpec, previous: TriggerRuntime? = nil) {
     self.spec = spec
-    self.count = initialCount
+    self.count = previous?.count ?? 0
+    // Under changed conditions, a carried `active` could complete a rep nobody did.
+    guard let previous = previous, previous.spec.sameAs(spec) else { return }
+    active = previous.active
+    holdSince = previous.holdSince
+    activeSince = previous.activeSince
+    lastFireMs = previous.lastFireMs
+    lastWhileMs = previous.lastWhileMs
   }
 
   /// Breaks a hold, which must be continuous, but keeps an active trigger active.
@@ -147,7 +165,7 @@ final class TriggerRuntime {
   }
 }
 
-/// Every trigger on one camera, rebuilt on a `triggers` prop change with counts carried by id.
+/// Every trigger on one camera, rebuilt on a `triggers` prop change with state carried by id.
 final class TriggerEngine {
   /// Held for the whole evaluation, not around a copy: a per-frame array copy is ARC traffic.
   private let lock = NSLock()
@@ -164,8 +182,7 @@ final class TriggerEngine {
     defer { lock.unlock() }
     let previous = runtimes
     runtimes = specs.map { spec in
-      let carried = previous.first { $0.spec.id == spec.id }
-      return TriggerRuntime(spec: spec, initialCount: carried?.count ?? 0)
+      return TriggerRuntime(spec: spec, previous: previous.first { $0.spec.id == spec.id })
     }
   }
 

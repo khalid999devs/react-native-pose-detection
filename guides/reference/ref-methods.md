@@ -46,7 +46,7 @@ arrives, `facing`, `delegate` and `deviceTier` are placeholders: `'front'`, `'CP
 | --- | --- |
 | `switchCamera()` | Toggles front/back. **Resolves only when the session is stable again**, meaning the new camera has delivered a frame (or 1.5 seconds passed without one), not when the rebind returns. Detection state and trigger counters are preserved. `onCameraChange` is raised at the same moment, but as an event it can reach JavaScript just after the promise resolves, so sequence on the promise. |
 | `setFacing(f)` | Same guarantees, explicit target. Already on that lens, nothing is rebound, but it still settles on the next frame and raises `onCameraChange`. |
-| `pause()` / `resume()` | Stops the capture session entirely and parks the landmarker, so a resume within a minute detects at once. Lowest power state short of unmounting. |
+| `pause()` / `resume()` | Stops the capture session entirely and parks the landmarker, so a resume within a minute detects at once. Lowest power state short of unmounting. A pause holds until `resume()`, a change of `active`, or the camera leaving the screen and coming back; no other prop ends it. Use `active={false}` for a camera that must stay off across navigation. `resume()` while `active={false}` does nothing. |
 
 A switch to a lens the device does not have fails with `CAMERA_SWITCH_FAILED` and rolls back to
 the camera you were on. That is deliberately different from `facing: 'auto'`, which falls back to

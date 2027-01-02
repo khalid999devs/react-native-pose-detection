@@ -7,6 +7,7 @@ import android.media.MediaCodecInfo
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
+import android.os.Build
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.posedetection.detector.FileDetector
 import com.posedetection.detector.StaticDetection
@@ -93,7 +94,7 @@ internal class VideoExporter(
 
         try {
             StaticDetection.openExtractor(extractor, context, uri)
-            val track = videoTrack(extractor)
+            val track = StaticDetection.videoTrack(extractor) ?: throw ExportError("no video track in $uri")
             val format = extractor.getTrackFormat(track)
             extractor.selectTrack(track)
 
@@ -106,14 +107,18 @@ internal class VideoExporter(
             val naturalWidth = format.getInteger(MediaFormat.KEY_WIDTH)
             val naturalHeight = format.getInteger(MediaFormat.KEY_HEIGHT)
             val upright = rotation == 90 || rotation == 270
+            encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
             val canvas =
-                ExportCanvas.size(
-                    if (upright) naturalHeight else naturalWidth,
-                    if (upright) naturalWidth else naturalHeight,
-                    options.maxSize,
+                ExportCanvas.fit(
+                    ExportCanvas.size(
+                        if (upright) naturalHeight else naturalWidth,
+                        if (upright) naturalWidth else naturalHeight,
+                        options.maxSize,
+                    ),
+                    sizeCheck(encoder),
                 )
 
-            encoder = createEncoder(canvas[0], canvas[1], format)
+            configure(encoder, canvas[0], canvas[1], format)
             gl = ExportGl(encoder.createInputSurface())
             encoder.start()
             gl.setViewport(canvas[0], canvas[1])
@@ -121,6 +126,7 @@ internal class VideoExporter(
             decoder = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
             // GL applies the rotation; some decoders also honour it on a surface, turning the frame twice.
             format.setInteger(MediaFormat.KEY_ROTATION, 0)
+            requestStandardRange(format)
             decoder.configure(format, gl.decoderSurface, null, 0)
             decoder.start()
 
@@ -163,19 +169,32 @@ internal class VideoExporter(
         }
     }
 
-    private fun videoTrack(extractor: MediaExtractor): Int {
-        for (index in 0 until extractor.trackCount) {
-            val mime = extractor.getTrackFormat(index).getString(MediaFormat.KEY_MIME) ?: continue
-            if (mime.startsWith("video/")) return index
+    /** An HDR clip's colours wash out when painted as decoded, so the decoder is asked to tone map. */
+    private fun requestStandardRange(format: MediaFormat) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !format.containsKey(MediaFormat.KEY_COLOR_TRANSFER)) return
+        val transfer = format.getInteger(MediaFormat.KEY_COLOR_TRANSFER)
+        if (transfer == MediaFormat.COLOR_TRANSFER_HLG || transfer == MediaFormat.COLOR_TRANSFER_ST2084) {
+            format.setInteger(MediaFormat.KEY_COLOR_TRANSFER_REQUEST, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
         }
-        throw ExportError("no video track in $uri")
     }
 
-    private fun createEncoder(
+    /** Only the limits count: encoders pad an unaligned size, and many that list landscape take portrait. */
+    private fun sizeCheck(encoder: MediaCodec): (Int, Int) -> Boolean {
+        val limits =
+            encoder.codecInfo.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).videoCapabilities
+                ?: return { _, _ -> true }
+        val takes = { width: Int, height: Int ->
+            limits.isSizeSupported(width - width % limits.widthAlignment, height - height % limits.heightAlignment)
+        }
+        return { width, height -> takes(width, height) || takes(height, width) }
+    }
+
+    private fun configure(
+        encoder: MediaCodec,
         width: Int,
         height: Int,
         source: MediaFormat,
-    ): MediaCodec {
+    ) {
         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height)
         format.setInteger(
             MediaFormat.KEY_COLOR_FORMAT,
@@ -185,9 +204,7 @@ internal class VideoExporter(
         format.setInteger(MediaFormat.KEY_FRAME_RATE, frameRate(source))
         format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, I_FRAME_SECONDS)
 
-        val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-        return encoder
     }
 
     /** Some containers store the rate as a float, and getInteger throws on one. */

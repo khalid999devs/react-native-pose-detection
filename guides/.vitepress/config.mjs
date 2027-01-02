@@ -2,7 +2,7 @@
 // nothing from VitePress, so no dependency is added: `npx vitepress@1.6.4 dev guides`. Links that
 // leave guides/ are rewritten to GitHub, so they work in both places.
 
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const REPOSITORY = 'https://github.com/khalid999devs/react-native-pose-detection';
@@ -10,10 +10,11 @@ const SITE = 'https://khalid999devs.github.io/react-native-pose-detection/';
 const IMAGE = `https://raw.githubusercontent.com/khalid999devs/react-native-pose-detection/main/ss/export-frame.png`;
 
 const NAME = 'React Native Pose Detection';
-const HOME_TITLE = 'Real-time pose detection for React Native and Expo';
+// The exact package name first, because that is what people search for.
+const HOME_TITLE = 'react-native-pose-detection: React Native and Expo docs';
 const HOME_DESCRIPTION =
-  'On-device pose detection for React Native and Expo: body tracking, joint angles and rep ' +
-  'counting, powered by MediaPipe, with a native skeleton overlay.';
+  'react-native-pose-detection adds real-time pose detection to React Native and Expo: 33 body ' +
+  'landmarks, joint angles and rep counting on iOS and Android.';
 
 /** Pages whose first paragraph is a poor search result. Not frontmatter, which GitHub renders. */
 const DESCRIPTIONS = {
@@ -32,6 +33,60 @@ const DESCRIPTIONS = {
   'recipes.md':
     'What you can build with pose detection in React Native: rep counters, form checks, holds and ' +
     'jumps, with the trigger for each and its honest limits.',
+  'data-delivery.md':
+    'Read pose landmarks in JavaScript: a callback, batches, one frame on demand, or nothing at ' +
+    'all, and what each costs per frame in React Native.',
+  'troubleshooting.md':
+    'Fixes for MODEL_NOT_FOUND, Expo Go, simulator crashes, no skeleton in Android release builds, ' +
+    'MediaPipe pod errors and low frame rates.',
+  'reference/trigger-schema.md':
+    'Every trigger field in react-native-pose-detection: angle, position, visibility and velocity ' +
+    'conditions, emit modes and validation rules.',
+  'reference/events.md':
+    'Every PoseCamera event: onPose, onTrigger, onReady, onError and the rest, with payloads, rates ' +
+    'and error codes.',
+  'reference/pose-camera.md':
+    'Every PoseCamera prop and its default: camera, model delegate, overlay, triggers, data delivery ' +
+    'and performance profile.',
+  'reference/config-plugin.md':
+    'The Expo config plugin options in app.json: pose model variant, camera permission text and what ' +
+    'prebuild writes to each native project.',
+  'comparison.md':
+    'When to choose react-native-pose-detection and when not to, next to VisionCamera plugins, ExecuTorch, ' +
+    'TensorFlow.js, QuickPose and PoseTracker, and common mistakes.',
+  'camera-control.md':
+    'Switch lenses, pause the camera, stop detection or hide the skeleton in React Native, and what the ' +
+    'app lifecycle and front-camera mirroring do.',
+  'updating.md':
+    'Update react-native-pose-detection safely in an Expo or bare React Native app: the steps, what each ' +
+    'version changes for a working app, and how to go back.',
+  'files.md':
+    'Get pose landmarks from a photo or a video file in React Native, or save a copy with the skeleton ' +
+    'painted in: options, cost, cancelling and errors.',
+  'reference/ref-methods.md':
+    'Every PoseCamera ref method: switchCamera, pause, resume, stopDetection, getProfile, getState and ' +
+    'snapshot, with what each promise resolves to.',
+  'reference/functions.md':
+    'Every function the package exports: detectOnImage, detectOnVideo, exportPose, camera permission, ' +
+    'trigger validation, landmark accessors and logging.',
+  'reference/types.md':
+    'PoseFrame, the 33 joint names, the 12 joints with an angle, the Float32Array layout and the ' +
+    'accessors that read it.',
+  'reference/permissions.md':
+    'Ask for the camera in React Native with useCameraPermission, and tell a refusal you can ask about ' +
+    'again from one that needs Settings.',
+  'reference/cli.md':
+    'The fetch-model, doctor and clear-cache commands: install the pose model in a bare React Native app ' +
+    'and check any install.',
+};
+
+/** Search titles for pages whose heading is too short to match what people type. */
+const TITLES = {
+  'triggers.md': 'Count reps with pose detection triggers',
+  'files.md': 'Pose detection on photos and video files',
+  'performance.md': 'Pose detection frame rate and performance',
+  'recipes.md': 'What you can build: rep counters, holds, form checks',
+  'data-delivery.md': 'Read pose landmarks in JavaScript',
 };
 
 /** A link out of guides/, as a GitHub URL for the same file, or null when it stays inside. */
@@ -107,6 +162,49 @@ function pageUrl(relativePath) {
   return SITE + relativePath.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '');
 }
 
+/** Opens `llms.txt`, above the list of pages. Keep it in step with guides/comparison.md. */
+const SUMMARY = `# react-native-pose-detection
+
+> A React Native and Expo library for real-time human pose detection on iOS and Android. One
+> component opens the camera, finds 33 body landmarks with MediaPipe and draws the skeleton in
+> native code. It also measures joint angles, counts reps, and reads photos and video files.
+
+- Install: \`npx expo install react-native-pose-detection\`. MIT licensed, with no account, key or paid tier.
+- Needs Expo SDK 56 or later, or bare React Native 0.85 or later with the \`expo\` package. iOS 16.4 or later,
+  and Android 9 or later for detection.
+- Needs a development build. It does not run in Expo Go or on the web.
+- It opens the camera itself, so it is not a VisionCamera plugin and cannot share the camera with one.
+- The camera view follows one person. It does not record video or take pictures.
+
+Every page below is plain Markdown.
+`;
+
+/** Every guide as Markdown beside its HTML page, and `llms.txt` listing them in sidebar order. */
+function writeMarkdown({ srcDir, outDir, pages, site }) {
+  const described = {};
+  for (const page of pages) {
+    const source = readFileSync(path.join(srcDir, page), 'utf8');
+    const name = page.replace(/^README\.md$/, 'index.md');
+    // Absolute links, since a tool that fetched one page has no folder to resolve them in.
+    const markdown = source.replace(/\]\(([^)\s]+)\)/g, (link, href) => {
+      if (outside(href, page)) return `](${outside(href, page)})`;
+      if (!/^[^:#]+\.md(#|$)/.test(href)) return link;
+      return `](${new URL(href, SITE + page)})`;
+    });
+    const file = path.join(outDir, name);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, markdown);
+    described[`/${name.replace(/\.md$/, '')}`] = DESCRIPTIONS[page] ?? firstParagraph(source);
+  }
+  const lists = site.themeConfig.sidebar.map(({ text, items }) => {
+    const lines = items.map(
+      (item) => `- [${item.text}](${SITE}${item.link.slice(1)}.md): ${described[item.link]}`,
+    );
+    return `## ${text}\n\n${lines.join('\n')}\n`;
+  });
+  writeFileSync(path.join(outDir, 'llms.txt'), [SUMMARY, ...lists].join('\n'));
+}
+
 export default {
   title: NAME,
   titleTemplate: `:title · ${NAME}`,
@@ -139,9 +237,11 @@ export default {
   transformPageData(pageData, { siteConfig }) {
     if (pageData.relativePath === 'index.md') {
       pageData.title = HOME_TITLE;
+      pageData.titleTemplate = false;
       pageData.description = HOME_DESCRIPTION;
       return;
     }
+    pageData.title = TITLES[pageData.relativePath] ?? pageData.title;
     if (pageData.frontmatter.description) return;
     if (DESCRIPTIONS[pageData.relativePath]) {
       pageData.description = DESCRIPTIONS[pageData.relativePath];
@@ -161,8 +261,11 @@ export default {
       ['meta', { property: 'og:description', content: description }],
       ['meta', { name: 'twitter:title', content: title }],
       ['meta', { name: 'twitter:description', content: description }],
+      ['link', { rel: 'alternate', type: 'text/markdown', href: SITE + pageData.relativePath }],
     ];
   },
+
+  buildEnd: writeMarkdown,
 
   themeConfig: {
     siteTitle: NAME,
@@ -170,7 +273,7 @@ export default {
     nav: [
       { text: 'Get started', link: '/getting-started' },
       { text: 'Reference', link: '/reference/pose-camera' },
-      { text: 'npm', link: 'https://www.npmjs.com/package/react-native-pose-detection' },
+      { component: 'NpmLink' },
     ],
     sidebar: [
       {
@@ -188,14 +291,16 @@ export default {
         items: [
           { text: 'Photos and video files', link: '/files' },
           { text: 'What you can build', link: '/recipes' },
+          { text: 'Compared with other libraries', link: '/comparison' },
           { text: 'Performance', link: '/performance' },
           { text: 'Troubleshooting', link: '/troubleshooting' },
+          { text: 'Updating', link: '/updating' },
         ],
       },
       {
         text: 'API reference',
         items: [
-          { text: '<PoseCamera> props', link: '/reference/pose-camera' },
+          { text: 'PoseCamera props', link: '/reference/pose-camera' },
           { text: 'Events', link: '/reference/events' },
           { text: 'Ref methods', link: '/reference/ref-methods' },
           { text: 'Functions', link: '/reference/functions' },

@@ -23,6 +23,7 @@ New contributor, in order:
 | --- | --- |
 | [Native modules](./native-modules.md) | How the iOS and Android layers are built, and how to extend them |
 | [Logging](./logging.md) | The zero-overhead diagnostic channel and its contract |
+| [Ask the guides](./ask-the-guides.md) | The chat on the documentation site: how it answers, and what each file does |
 | [Example apps](../example/README.md) | The reference implementation and manual QA harness. Both apps build for iOS and Android |
 | [Development plan](./development-plan.md) | The phases, 0 to 7, that led to v0.1.0, with exit criteria |
 | [Release process](./release-process.md) | Versioning, publishing, what gets checked |

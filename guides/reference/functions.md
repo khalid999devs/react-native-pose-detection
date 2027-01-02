@@ -143,7 +143,8 @@ type CameraPermission = {
 useCameraPermission(options?: { ask?: boolean }): UseCameraPermission
 ```
 
-The permission as React state, asked for on mount unless `ask` is `false`. It adds `pending`,
+The permission as React state, asked for on mount unless `ask` is `false`, and read again when the app
+comes back to the front. It adds `pending`,
 `request()` and `error` to `CameraPermission`. `error` is set when reading or asking fails, which
 means an incomplete install: an app built without the native module, an Expo Go session for
 instance, or an Android app with no Expo permissions manager. `request()` never rejects: a failure
@@ -232,7 +233,8 @@ setLogLevel(config: LogLevel | Partial<Record<LogCategory, LogLevel>>): void
 // LogCategory: 'camera' | 'detector' | 'engine' | 'triggers' | 'calibration' | 'overlay'
 ```
 
-Sets the level for the whole app, or per category with a map. Throws `PoseConfigError` on an
+Sets the level for the whole app, or per category with a map, which leaves the other categories as they
+were. Throws `PoseConfigError` on an
 unknown level or category, because a level that silently failed to apply looks like the bug you
 were trying to find. A camera's `logLevel` prop raises it while that camera is mounted, and is
 checked the same way during render.

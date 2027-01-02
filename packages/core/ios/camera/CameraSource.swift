@@ -32,10 +32,16 @@ final class CameraSource {
   var input: AVCaptureDeviceInput?
   var output: AVCaptureVideoDataOutput?
   var boundFacing: Facing = .front
+  var boundPreviewSize = CaptureSize(width: 1280, height: 720)
+  private var sessionObservers = [NSObjectProtocol]()
+  private var lastRestartMs: Int64 = 0
 
   /// Main-thread mirror of the session state, so the view can report it without a queue hop.
   private(set) var facing: Facing = .front
   private(set) var isBound = false
+
+  /// True from a start or resume until a pause or release. A failed start reports before `isBound`.
+  private var wantsRunning = false
 
   /// Where queued switches are heading, so two quick switches go there and back.
   private(set) var targetFacing: Facing = .front
@@ -52,6 +58,12 @@ final class CameraSource {
 
   /// Called on main with the rate the pinned camera actually delivers.
   var onFrameRate: ((Int) -> Void)?
+
+  /// Called on main when the system takes the camera away, and again when it gives it back.
+  var onInterruption: (() -> Void)?
+
+  /// Called on main when the session failed and would not start again.
+  var onSessionFailed: ((Error?) -> Void)?
 
   /// Bumped by every start, pause, resume and release so late work can tell it was superseded.
   /// Locked, not main-only: the session queue checks it around the blocking `startRunning`.
@@ -71,10 +83,15 @@ final class CameraSource {
     self.sampleDelegate = delegate
   }
 
+  deinit {
+    stopObserving()
+  }
+
   // MARK: - Lifecycle
 
   func start(facing: Facing, onBound: @escaping () -> Void, onFailed: @escaping (ErrorCode, Error?) -> Void) {
     let current = bump()
+    wantsRunning = true
     self.facing = facing
     targetFacing = facing
     self.onBound = onBound
@@ -183,6 +200,10 @@ final class CameraSource {
     PoseLog.debug(.camera, "target rotation now \(next.rawValue)")
   }
 
+  func refreshTargetRotation() {
+    if currentOrientation() != orientation { updateTargetRotation() }
+  }
+
   func setPendingFacing(_ target: Facing) {
     guard !isBound else { return }
     facing = target
@@ -202,6 +223,7 @@ final class CameraSource {
   func pause() {
     bump()
     isBound = false
+    wantsRunning = false
     sessionQueue.async { [weak self] in
       guard let session = self?.session, session.isRunning else { return }
       session.stopRunning()
@@ -213,6 +235,7 @@ final class CameraSource {
   func resume(onFailed: @escaping (ErrorCode, Error?) -> Void) {
     guard !isBound else { return }
     let current = bump()
+    wantsRunning = true
     let target = targetFacing
 
     sessionQueue.async { [weak self] in
@@ -254,15 +277,22 @@ final class CameraSource {
   func release() {
     bump()
     isBound = false
+    wantsRunning = false
     onBound = nil
-    previewView?.previewLayer?.session = nil
+    let layer = previewView?.previewLayer
     // Strong capture: the session must stop even if the view is gone by then.
     sessionQueue.async { [self] in
       output?.setSampleBufferDelegate(nil, queue: nil)
-      session?.stopRunning()
+      stopObserving()
+      let ended = session
+      ended?.stopRunning()
       session = nil
       input = nil
       output = nil
+      // After the stop: detaching opens a configuration block, and a stop inside one aborts.
+      DispatchQueue.main.async {
+        if layer?.session === ended { layer?.session = nil }
+      }
     }
   }
 
@@ -301,6 +331,66 @@ final class CameraSource {
     if switchesInFlight <= 0 {
       switchesInFlight = 0
       targetFacing = facing
+    }
+  }
+}
+
+// MARK: - What the system does to the session
+
+extension CameraSource {
+  private static let restartWindowMs: Int64 = 10_000
+
+  /// Session queue. The blocks run on main and hold no session: one never released would stay on.
+  func observe(_ session: AVCaptureSession) {
+    stopObserving()
+    let center = NotificationCenter.default
+    sessionObservers = [
+      center.addObserver(forName: .AVCaptureSessionRuntimeError, object: session, queue: .main) { [weak self] note in
+        self?.recover(from: note)
+      },
+      center.addObserver(forName: .AVCaptureSessionWasInterrupted, object: session, queue: .main) { [weak self] _ in
+        PoseLog.info(.camera, "session interrupted by the system")
+        self?.onInterruption?()
+      },
+      center.addObserver(forName: .AVCaptureSessionInterruptionEnded, object: session, queue: .main) { [weak self] _ in
+        PoseLog.info(.camera, "session interruption ended")
+        self?.onInterruption?()
+      }
+    ]
+  }
+
+  private func stopObserving() {
+    sessionObservers.forEach { NotificationCenter.default.removeObserver($0) }
+    sessionObservers = []
+  }
+
+  /// Main thread. `startRunning` cannot throw, so a failed start lands here too.
+  private func recover(from note: Notification) {
+    let error = note.userInfo?[AVCaptureSessionErrorKey] as? AVError
+    PoseLog.error(.camera, "capture session error: \(error?.localizedDescription ?? "unknown")")
+    guard wantsRunning, let failed = note.object as? AVCaptureSession else { return }
+
+    let current = token.value
+    sessionQueue.async { [weak self] in
+      guard let self = self, self.isCurrent(current), self.session === failed else { return }
+      let now = Monotonic.nowMs()
+      // One attempt, or a session that starts and dies again would loop.
+      let triedAlready = self.lastRestartMs != 0 && now - self.lastRestartMs < CameraSource.restartWindowMs
+      if error?.code == .mediaServicesWereReset || !triedAlready {
+        self.lastRestartMs = now
+        failed.startRunning()
+      }
+      // An interrupted session starts by itself once the interruption ends.
+      if failed.isRunning || failed.isInterrupted {
+        PoseLog.info(.camera, "session running again after the error")
+        return
+      }
+      DispatchQueue.main.async {
+        guard self.isCurrent(current), self.wantsRunning else { return }
+        self.isBound = false
+        self.wantsRunning = false
+        self.onSessionFailed?(error)
+      }
     }
   }
 }

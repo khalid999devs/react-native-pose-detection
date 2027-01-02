@@ -39,7 +39,8 @@ extension PoseCameraView: AVCaptureVideoDataOutputSampleBufferDelegate {
         let image = try MPImage(sampleBuffer: sampleBuffer, orientation: .up)
         try detector.detect(image: image, cameraTimestampMs: presentationMilliseconds(sampleBuffer))
       } catch {
-        PoseLog.warn(.detector, "frame dropped: \(error.localizedDescription)")
+        // A failed graph is reported here, on every later frame, and never to the result callback.
+        poseDetector(detector, didFail: error)
       }
     }
   }

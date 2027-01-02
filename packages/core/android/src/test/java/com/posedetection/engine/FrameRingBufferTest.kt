@@ -71,10 +71,10 @@ class FrameRingBufferTest {
     fun `buffered frames are owed until they are drained, and a current frame alone is not`() {
         val shape = shape()
         val frames = buffer(shape)
-        frames.submit(frame(shape, 1f), 10.0, 2.0, buffered = false)
+        frames.submit(frame(shape, 1f), shape, 10.0, 2.0, buffered = false)
         assertFalse(frames.hasBuffered())
 
-        frames.submit(frame(shape, 1f), 20.0, 2.0, buffered = true)
+        frames.submit(frame(shape, 1f), shape, 20.0, 2.0, buffered = true)
         frames.clearLatest()
         assertTrue("still owed after the pose left", frames.hasBuffered())
 
@@ -95,7 +95,7 @@ class FrameRingBufferTest {
     fun `the buffer is in the platform's byte order, which is what a typed array reads`() {
         val shape = shape()
         val frames = buffer(shape)
-        frames.submit(frame(shape, 1f), 10.0, 2.0, buffered = true)
+        frames.submit(frame(shape, 1f), shape, 10.0, 2.0, buffered = true)
 
         assertEquals(ByteOrder.nativeOrder(), frames.drain().order())
         // The whole point: Java's default is the other one.
@@ -106,7 +106,7 @@ class FrameRingBufferTest {
     fun `the header describes the layout`() {
         val shape = shape(angles = arrayOf("leftKnee", "rightKnee"))
         val frames = buffer(shape)
-        frames.submit(frame(shape, 0f), 1.0, 0.5, buffered = true)
+        frames.submit(frame(shape, 0f), shape, 1.0, 0.5, buffered = true)
 
         val raw = frames.drain()
         assertEquals(1.0, header(raw, Wire.INDEX_FRAME_COUNT), 0.0)
@@ -123,7 +123,7 @@ class FrameRingBufferTest {
         assertEquals(33 * 4 * 2 + Wire.SCALARS_PER_FRAME, shape.floatsPerFrame)
 
         val frames = buffer(shape)
-        frames.submit(frame(shape, 0f), 1.0, 0.0, buffered = true)
+        frames.submit(frame(shape, 0f), shape, 1.0, 0.0, buffered = true)
 
         val raw = frames.drain()
         assertEquals(Wire.FLAG_WORLD_LANDMARKS.toDouble(), header(raw, Wire.INDEX_FLAGS), 0.0)
@@ -137,7 +137,7 @@ class FrameRingBufferTest {
         assertEquals(2 * 4 + Wire.SCALARS_PER_FRAME, shape.floatsPerFrame)
 
         val frames = buffer(shape)
-        frames.submit(frame(shape, 100f), 1.0, 0.0, buffered = true)
+        frames.submit(frame(shape, 100f), shape, 1.0, 0.0, buffered = true)
 
         val raw = frames.drain()
         assertEquals(2.0, header(raw, Wire.INDEX_JOINT_COUNT), 0.0)
@@ -150,7 +150,7 @@ class FrameRingBufferTest {
         assertEquals(1 + Wire.SCALARS_PER_FRAME, shape.floatsPerFrame)
 
         val frames = buffer(shape)
-        frames.submit(frame(shape, 0f), 1.0, 0.0, buffered = true)
+        frames.submit(frame(shape, 0f), shape, 1.0, 0.0, buffered = true)
 
         val raw = frames.drain()
         assertEquals(0.0, header(raw, Wire.INDEX_JOINT_COUNT), 0.0)
@@ -159,9 +159,10 @@ class FrameRingBufferTest {
 
     @Test
     fun `no angles means the flag is clear, so no angles object is built`() {
+        val shape = shape()
         val raw =
-            buffer(shape()).let {
-                it.submit(frame(shape(), 0f), 1.0, 0.0, buffered = true)
+            buffer(shape).let {
+                it.submit(frame(shape, 0f), shape, 1.0, 0.0, buffered = true)
                 it.drain()
             }
         assertEquals(0.0, header(raw, Wire.INDEX_ANGLE_COUNT), 0.0)
@@ -173,7 +174,7 @@ class FrameRingBufferTest {
         val shape = shape()
         val frames = buffer(shape)
         for (index in 0 until 3) {
-            frames.submit(frame(shape, index * 1000f), 100.0 + index, index.toDouble(), buffered = true)
+            frames.submit(frame(shape, index * 1000f), shape, 100.0 + index, index.toDouble(), buffered = true)
         }
 
         val raw = frames.drain()
@@ -197,7 +198,7 @@ class FrameRingBufferTest {
         val frames = buffer(shape)
         val overflow = 5
         for (index in 0 until CAPACITY + overflow) {
-            frames.submit(frame(shape, index.toFloat()), index.toDouble(), 0.0, buffered = true)
+            frames.submit(frame(shape, index.toFloat()), shape, index.toDouble(), 0.0, buffered = true)
         }
 
         val raw = frames.drain()
@@ -213,7 +214,7 @@ class FrameRingBufferTest {
         val shape = shape()
         val frames = buffer(shape)
         for (index in 0 until CAPACITY + 3) {
-            frames.submit(frame(shape, 0f), index.toDouble(), 0.0, buffered = true)
+            frames.submit(frame(shape, 0f), shape, index.toDouble(), 0.0, buffered = true)
         }
         frames.drain()
 
@@ -226,7 +227,7 @@ class FrameRingBufferTest {
     fun `an unbuffered frame is still the latest one`() {
         val shape = shape()
         val frames = buffer(shape)
-        frames.submit(frame(shape, 7f), 42.0, 1.0, buffered = false)
+        frames.submit(frame(shape, 7f), shape, 42.0, 1.0, buffered = false)
 
         assertEquals(0.0, header(frames.drain(), Wire.INDEX_FRAME_COUNT), 0.0)
 
@@ -243,7 +244,7 @@ class FrameRingBufferTest {
         val frames = buffer(shape)
         assertEquals(0.0, header(frames.snapshot(), Wire.INDEX_FRAME_COUNT), 0.0)
 
-        frames.submit(frame(shape, 1f), 1.0, 0.0, buffered = false)
+        frames.submit(frame(shape, 1f), shape, 1.0, 0.0, buffered = false)
         assertEquals(1.0, header(frames.snapshot(), Wire.INDEX_FRAME_COUNT), 0.0)
 
         frames.clearLatest()
@@ -254,7 +255,7 @@ class FrameRingBufferTest {
     fun `a layout change drops frames that cannot be encoded under the new stride`() {
         val first = shape()
         val frames = buffer(first)
-        frames.submit(frame(first, 1f), 1.0, 0.0, buffered = true)
+        frames.submit(frame(first, 1f), first, 1.0, 0.0, buffered = true)
 
         val second = shape(angles = arrayOf("leftKnee"))
         frames.setLayout(second)
@@ -266,12 +267,48 @@ class FrameRingBufferTest {
 
     @Test
     fun `an equivalent layout keeps the frames already buffered`() {
-        val frames = buffer(shape(angles = arrayOf("leftKnee")))
-        frames.submit(frame(shape(angles = arrayOf("leftKnee")), 1f), 1.0, 0.0, buffered = true)
+        val shape = shape(angles = arrayOf("leftKnee"))
+        val frames = buffer(shape)
+        frames.submit(frame(shape, 1f), shape, 1.0, 0.0, buffered = true)
 
         frames.setLayout(shape(angles = arrayOf("leftKnee")))
 
         assertEquals(1.0, header(frames.drain(), Wire.INDEX_FRAME_COUNT), 0.0)
+    }
+
+    @Test
+    fun `a frame encoded for the previous layout is dropped, not relabelled`() {
+        val before = shape(joints = intArrayOf(Skeleton.RIGHT_KNEE, Skeleton.LEFT_HIP))
+        val frames = buffer(before)
+        val narrower = shape(joints = intArrayOf(Skeleton.LEFT_KNEE))
+        val sameLength = shape(joints = intArrayOf(Skeleton.LEFT_KNEE, Skeleton.LEFT_HIP))
+
+        for (after in listOf(narrower, sameLength)) {
+            frames.setLayout(after)
+            frames.submit(frame(before, 1f), before, 1.0, 0.0, buffered = true)
+            assertEquals(0, frames.mintSnapshot(frame(before, 1f), before, 1.0, 0.0))
+            assertEquals(0.0, header(frames.snapshot(), Wire.INDEX_FRAME_COUNT), 0.0)
+            assertEquals(0.0, header(frames.drain(), Wire.INDEX_FRAME_COUNT), 0.0)
+        }
+
+        frames.submit(frame(sameLength, 1f), sameLength, 1.0, 0.0, buffered = true)
+        assertEquals(1.0, header(frames.drain(), Wire.INDEX_FRAME_COUNT), 0.0)
+    }
+
+    @Test
+    fun `three quarters full is nearly full, and a drain makes room again`() {
+        val shape = shape()
+        val frames = buffer(shape)
+        for (index in 0 until CAPACITY * 3 / 4 - 1) {
+            frames.submit(frame(shape, 0f), shape, index.toDouble(), 0.0, buffered = true)
+        }
+        assertFalse(frames.nearlyFull())
+
+        frames.submit(frame(shape, 0f), shape, 99.0, 0.0, buffered = true)
+        assertTrue(frames.nearlyFull())
+
+        assertEquals(0.0, header(frames.drain(), Wire.INDEX_DROPPED_COUNT), 0.0)
+        assertFalse(frames.nearlyFull())
     }
 
     @Test

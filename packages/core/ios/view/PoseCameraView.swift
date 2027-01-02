@@ -32,7 +32,14 @@ public class PoseCameraView: ExpoView {
   static let awayReleaseSeconds: TimeInterval = 30
 
   static let gpuFailureLimit = 3
-  static let gpuFailureWindowMs: Int64 = 1_000
+  /// Long enough for three failures at one frame a second.
+  static let gpuFailureWindowMs: Int64 = 4_000
+
+  /// A rebuilt landmarker that fails again this soon was not helped by the rebuild.
+  static let rebuildWindowMs: Int64 = 60_000
+
+  /// Past the turn of the interface, which follows the turn of the device.
+  static let rotationSettleSeconds = 0.5
 
   static let preWarmSize: CGFloat = 256
   static let detectionErrorIntervalMs: Int64 = 1_000
@@ -71,8 +78,9 @@ public class PoseCameraView: ExpoView {
 
   var fellBackToCpu = false
 
-  /// Callback queue only.
-  var gpuFailureTimes = [Int64]()
+  /// Both the callback and the analysis queue report failures.
+  let gpuFailureTimes = Guarded([Int64]())
+  var lastRebuildMs: Int64 = 0
 
   var modelPath: String?
 
@@ -211,6 +219,13 @@ public class PoseCameraView: ExpoView {
   var started = false
   var readySent = false
 
+  /// `pause()` holds until `resume()`, a change of `active`, or a return to the screen.
+  var pausedByRef = false
+  var backgrounded = false
+
+  /// What the camera last failed with, or nil. Only another request is tried again.
+  var failedRequest: CameraRequest?
+
   public required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
 
@@ -224,6 +239,13 @@ public class PoseCameraView: ExpoView {
       self.cameraFps.value = fps
       self.applyPerformance(reason: nil)
     }
+    // No frame arrives meanwhile, and a hold must not count the time without one.
+    camera.onInterruption = { [weak self] in self?.dropCurrentPose() }
+    camera.onSessionFailed = { [weak self] error in
+      guard let self = self else { return }
+      self.parkDetector(for: PoseCameraView.parkedReleaseSeconds)
+      self.cameraFailed(.cameraStartFailed, error)
+    }
 
     // Before props arrive, so a first frame is not dropped for want of a layout.
     applyFrameLayout()
@@ -233,11 +255,13 @@ public class PoseCameraView: ExpoView {
     super.layoutSubviews()
     previewView.frame = bounds
     overlayView.frame = bounds
+    camera.refreshTargetRotation()
   }
 
   deinit {
     // Also covers a view released without ever being detached.
     removeObservers()
+    detector.value?.retire()
     if let id = streamId {
       FrameStreams.shared.unregister(stream, id: id)
     }

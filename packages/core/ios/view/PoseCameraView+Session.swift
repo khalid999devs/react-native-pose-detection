@@ -28,19 +28,26 @@ extension PoseCameraView {
     applyPerformance(reason: nil)
 
     started = true
+    failedRequest = nil
     camera.setAnalyzerEnabled(true)
     camera.start(
       facing: resolveFacing(),
       onBound: { [weak self] in
         guard let self = self else { return }
+        self.failedRequest = nil
         self.syncOverlayMirroring()
         self.applyDetectionState()
         self.emitReadyOnce()
       },
       onFailed: { [weak self] code, error in
-        self?.emitError(code, error)
+        self?.cameraFailed(code, error)
       }
     )
+  }
+
+  func cameraFailed(_ code: ErrorCode, _ error: Error?) {
+    failedRequest = cameraRequest()
+    emitError(code, error)
   }
 
   func stopSession() {
@@ -48,7 +55,6 @@ extension PoseCameraView {
     camera.setAnalyzerEnabled(false)
     camera.pause()
     parkDetector(for: PoseCameraView.parkedReleaseSeconds)
-    overlayView.clearPose()
     completeSwitch()
     started = false
     readySent = false
@@ -64,17 +70,20 @@ extension PoseCameraView {
     let next = resolveGeometry()
     guard next != geometry else { return }
     adopt(next)
-    if started { restartSession() }
+    guard started else { return }
+    if pausedByRef { stopSession() } else { restartSession() }
   }
 
   func applyDetectionState() {
     guard propDetection else {
       parkDetector(for: PoseCameraView.parkedReleaseSeconds)
-      overlayView.clearPose()
       // A running camera with detection off still came up, and nothing else will emit ready.
       emitReadyOnce()
       return
     }
+
+    // `resume()` or the foreground runs this again; until then the landmarker stays parked.
+    guard !pausedByRef, !backgrounded else { return }
 
     // The delegate, maxPoses and minConfidence are fixed at construction, so a change rebuilds.
     let request = delegateRequest()
@@ -92,10 +101,7 @@ extension PoseCameraView {
 
   func parkDetector(for seconds: TimeInterval) {
     feeding.value = false
-    // Frames stopping ends a hold, or a `minDurationMs` hold would count the paused time, and
-    // leaves `snapshot()` no current frame.
-    triggers.onPoseLost()
-    frames.clearLatest()
+    dropCurrentPose()
     releaseTimer?.invalidate()
     releaseTimer = nil
     guard detector.value != nil || detectorPending else { return }
@@ -105,9 +111,21 @@ extension PoseCameraView {
     }
   }
 
+  /// Frames stopped: nothing drawn, held or readable may outlive them, or a `minDurationMs` hold
+  /// would count the time without any. Safe on every queue.
+  func dropCurrentPose() {
+    triggers.onPoseLost()
+    frames.clearLatest()
+    overlayView.clearPose()
+    // Or the end of a recording would arrive at the start of the next one.
+    flushOwedBatch(atOnce: true)
+  }
+
   func resumeFeeding() {
     releaseTimer?.invalidate()
     releaseTimer = nil
+    // The time away was no search, so it does not count towards the idle rate.
+    if !feeding.value { lastPoseMs.value = Monotonic.nowMs() }
     feeding.value = true
   }
 
@@ -155,7 +173,7 @@ extension PoseCameraView {
 
   private func adoptDetector(_ created: PoseDetector, request: DelegateRequest, generation: Int) {
     guard generation == detectorGeneration else {
-      created.shutdown()
+      created.retire()
       return
     }
     detectorPending = false
@@ -215,10 +233,22 @@ extension PoseCameraView {
     detectorPending = false
     detectorRequest = nil
     guard let doomed = detector.value else { return }
-    doomed.shutdown()
     detector.value = nil
-    // Released on the queue that hands it frames, so the deallocation cannot overlap a detect call.
-    analysisQueue.async { _ = doomed }
+    doomed.retire()
+  }
+
+  /// A failed graph gives every later frame the same error, so only a new one detects again.
+  private func replaceFailed(_ failed: PoseDetector) {
+    guard detector.value === failed else { return }
+    let now = Monotonic.nowMs()
+    if lastRebuildMs != 0 && now - lastRebuildMs < PoseCameraView.rebuildWindowMs {
+      fallBackToCpu()
+      return
+    }
+    PoseLog.warn(.detector, "the landmarker keeps failing, rebuilding it")
+    lastRebuildMs = now
+    releaseDetector()
+    if feeding.value { ensureDetector() }
   }
 
   /// Only for `auto`: an explicit 'gpu' keeps reporting its failures rather than being overruled.
@@ -259,12 +289,12 @@ extension PoseCameraView {
 // MARK: - Inference failures
 
 extension PoseCameraView {
-  /// Callback queue. Rate limited: a dead delegate fails every frame.
+  /// Callback or analysis queue. Rate limited: a dead graph fails every frame.
   func poseDetector(_ detector: PoseDetector, didFail error: Error) {
     PoseLog.warn(.detector, "inference failed: \(error.localizedDescription)")
     let now = Monotonic.nowMs()
-    if detector.delegateKind == .GPU && noteGpuFailure(now) {
-      DispatchQueue.main.async { [weak self] in self?.fallBackToCpu() }
+    if noteFailure(now) {
+      DispatchQueue.main.async { [weak self] in self?.replaceFailed(detector) }
     }
     let shouldReport = lastDetectionErrorMs.mutate { last -> Bool in
       guard now - last >= PoseCameraView.detectionErrorIntervalMs else { return false }
@@ -277,11 +307,21 @@ extension PoseCameraView {
     DispatchQueue.main.async { [weak self] in self?.emitError(.detectionFailed, message) }
   }
 
-  private func noteGpuFailure(_ now: Int64) -> Bool {
-    gpuFailureTimes.removeAll { now - $0 > PoseCameraView.gpuFailureWindowMs }
-    gpuFailureTimes.append(now)
-    guard gpuFailureTimes.count >= PoseCameraView.gpuFailureLimit else { return false }
-    gpuFailureTimes.removeAll()
-    return true
+  private func noteFailure(_ now: Int64) -> Bool {
+    return gpuFailureTimes.mutate { times -> Bool in
+      times.removeAll { now - $0 > PoseCameraView.gpuFailureWindowMs }
+      times.append(now)
+      guard times.count >= PoseCameraView.gpuFailureLimit else { return false }
+      times.removeAll()
+      return true
+    }
   }
+}
+
+/// The props a camera is started with.
+struct CameraRequest: Equatable {
+  let facing: String
+  let profile: Profile
+  let preview: String
+  let analysis: String
 }

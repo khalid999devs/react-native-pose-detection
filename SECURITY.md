@@ -57,12 +57,17 @@ make it known that your actions were authorized.
 
 ## Scope
 
-This library runs entirely on-device. It does not transmit video, images, or landmark data
-anywhere, and makes **no network calls at runtime**.
+Detection runs on the device. This package never sends video, images or landmarks anywhere.
 
-The single network operation happens **at build time**: the config plugin downloads a model
-file from Google's storage over HTTPS and verifies it against a SHA-256 checksum committed in
-this repository. A checksum mismatch is a hard failure, never a warning.
+MediaPipe, the Google library it is built on, sends Google usage figures about your app. See
+[what MediaPipe sends to Google](./guides/installation.md#what-mediapipe-sends-to-google).
+
+The package's own code makes a network call at runtime only when you pass it an `http(s)` URL to
+read.
+
+**At build time**, the config plugin or `fetch-model` downloads a model file from Google's storage
+over HTTPS and verifies it against a SHA-256 checksum committed in this repository. A checksum
+mismatch is a hard failure, never a warning.
 
 ### In scope
 
@@ -85,7 +90,8 @@ this repository. A checksum mismatch is a hard failure, never a warning.
 
 ## Privacy
 
-No telemetry. No analytics. No network calls at runtime. No data leaves the device.
+This package adds no telemetry or analytics of its own. MediaPipe sends Google the usage figures
+described under [Scope](#scope).
 
 The [logging channel](./guides/troubleshooting.md) is off by default. When enabled, entries are
 delivered only to listeners registered inside your own app and are never transmitted anywhere.

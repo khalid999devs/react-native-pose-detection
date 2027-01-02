@@ -2,6 +2,7 @@ package com.posedetection.detector
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Build
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.framework.image.MPImage
 import com.google.mediapipe.tasks.core.BaseOptions
@@ -31,6 +32,13 @@ internal object StartPlan {
             DelegateRequest.GPU -> GPU_ONLY
             DelegateRequest.AUTO -> if (gpuVerdict == false) CPU_ONLY else CPU_THEN_GPU
         }
+}
+
+/** The app builds from API 24, but MediaPipe's native library needs functions that Android 9 added. */
+internal fun requireSupportedAndroid(sdkInt: Int) {
+    check(sdkInt >= Build.VERSION_CODES.P) {
+        "Pose detection needs Android 9 (API 28) or newer. This device runs API $sdkInt."
+    }
 }
 
 internal class PoseDetector private constructor(
@@ -165,6 +173,7 @@ internal class PoseDetector private constructor(
             minConfidence: Float,
             runningMode: RunningMode,
         ): PoseLandmarker {
+            requireSupportedAndroid(Build.VERSION.SDK_INT)
             val baseOptions =
                 BaseOptions
                     .builder()
@@ -183,7 +192,8 @@ internal class PoseDetector private constructor(
                     .setMinTrackingConfidence(minConfidence)
                     .build()
 
-            return PoseLandmarker.createFromOptions(context, options)
+            // MediaPipe's native code keeps this context past close(), so never an Activity.
+            return PoseLandmarker.createFromOptions(context.applicationContext, options)
         }
 
         /** Built once: per frame this is three allocations for a value with four states. */

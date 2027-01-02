@@ -6,8 +6,9 @@ For bare React Native, where there's no config plugin.
 npx react-native-pose-detection <command>
 ```
 
-It runs on Node 22.22.1 or newer, the same floor the package declares in `engines`. It has no
-dependencies of its own, so `npx` fetches nothing beyond the package you already installed.
+It runs on Node 20.19.4, 22.13 or 24.3 and the newer releases of each, and on anything after 24, the
+range the package declares in `engines`. It has no dependencies of its own, so `npx` fetches nothing
+beyond the package you already installed.
 
 With no command, `help`, `--help` or `-h`, it prints its usage and exits `0`, and `--help`
 anywhere on the line wins over the command. Anything a command does not take, an unknown flag,
@@ -57,6 +58,10 @@ found the way React Native's own CLI finds it. `doctor` checks the same place.
 On iOS the file is also added to your app target, so it ends up in the bundle without a trip
 through Xcode. Switching variants unregisters the old one in the same pass.
 
+With more than one app target, such as a staging app, the first in the project gets the model. Tick
+the others once in Xcode, under **Target Membership** of the `.task` file, and switching variants
+keeps them.
+
 That step needs `expo` to be resolvable, which it is in any project using this package, since
 Expo Modules are how the native code is linked. If it somehow isn't, the file is still copied
 and you get a one-line instruction instead.
@@ -71,6 +76,8 @@ Checks the things that actually break:
 
 ```text
 › ✓ Expo SDK for React Native   expo 58 with react-native 0.88.2
+› ✓ Expo modules linked         android/settings.gradle
+› ✓ Expo modules linked         ios/Podfile
 › ✓ model installed             android/app/src/main/assets/pose_landmarker_full.task
 › ✓ SHA-256 matches manifest    pose_landmarker_full.task
 › ✓ model installed             ios/MyApp/Resources/pose_landmarker_full.task
@@ -80,7 +87,7 @@ Checks the things that actually break:
 › ✓ iOS deployment target 16.4  found 16.4
 › ✓ android.permission.CAMERA   AndroidManifest.xml
 › ✗ NSCameraUsageDescription    missing from Info.plist
-› 1 of 10 checks failed
+› 1 of 12 checks failed
 ```
 
 | Mark | Meaning |
@@ -102,6 +109,14 @@ this package needs, React Native 0.85 and Expo SDK 56, is also a `✗`, which ya
 `react-native` installed, or an `expo` that names no React Native, there is nothing to compare,
 and that is a `–`.
 
+`Expo modules linked` looks for the call that links this package: `useExpoModules` in
+`android/settings.gradle` or `settings.gradle.kts`, and `use_expo_modules!` in `ios/Podfile`. Without
+it the app builds and then fails with `Cannot find native module`, see
+[wiring Expo modules](../installation.md#wiring-expo-modules-into-an-existing-app). It is a `✗` only
+in a file that is still React Native's template. One that loads other files, or mentions Expo in
+another way, may link it elsewhere, and that is a `–`, as is a missing file. The other edits in that
+section are not checked.
+
 The `–` state matters. An Expo prebuild resolves `minSdkVersion` inside a Gradle plugin, so no
 file in the project holds the number. Reporting that as a failure would train you to ignore the
 output, which is worse than not checking it. Bare React Native writes the value into
@@ -111,7 +126,9 @@ checked in either.
 `android.permission.CAMERA` never fails. This package declares the permission in its own
 manifest and the Android manifest merger adds it to your app, so an app manifest without it is
 still correct; `doctor` says where the permission came from rather than calling a working project
-broken. `NSCameraUsageDescription` does fail, because iOS has no equivalent merge.
+broken. `NSCameraUsageDescription` does fail when it is missing or empty, because iOS has no
+equivalent merge. A text set in Xcode as `INFOPLIST_KEY_NSCameraUsageDescription`, for a generated
+`Info.plist`, counts too.
 
 Two models in one directory is a `✗`. That's the failure this command exists to catch, because
 which one wins at load time is not something your app gets to decide. So is a model this package
@@ -124,7 +141,8 @@ sources in `ios/<App>/`, left by an older install or copied by hand, is bundled 
 `ios/<App>/Resources` that no target builds is never copied into the bundle, and the app fails at
 runtime with `MODEL_NOT_FOUND` even though the file is plainly there. `fetch-model` produces
 exactly that state on purpose when `expo/config-plugins` cannot be resolved, so it has to be
-checked rather than assumed.
+checked rather than assumed. It is the first app target that is checked. Another one without the
+model gets a `–` with its name, since that app may not use the camera.
 
 A project with only `android/` or only `ios/` is checked for that platform, and the other is a
 `–`: an app built for one platform has nothing to fix on the other. With neither directory there

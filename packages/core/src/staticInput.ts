@@ -27,6 +27,7 @@ export type VideoOptions = StaticOptions & {
   /** Samples per second, not the video's own frame rate. Default 10. */
   fps?: number;
   startMs?: number;
+  /** A position in the video, not a length, so it must be after `startMs`. */
   endMs?: number;
   /** `'auto'` (default): off for one pose, which MediaPipe already smooths, on for several. */
   smoothing?: 'auto' | boolean;
@@ -63,6 +64,8 @@ function nativeOptions(
   // onProgress is a JavaScript callback and cannot cross. Progress arrives as an event instead.
   const rest = { ...((options ?? {}) as VideoOptions) };
   delete rest.onProgress;
+  // As on the camera, an empty list narrows nothing.
+  if (rest.select?.length === 0) delete rest.select;
   const smoothing = resolveSmoothing(rest.smoothing, rest.maxPoses);
   return { ...rest, smoothing, angles: angleJoints.length > 0, angleJoints: [...angleJoints] };
 }
@@ -104,7 +107,13 @@ export function detectOnVideo(uri: string, options?: VideoOptions): VideoTask {
   const taskId = nextTaskId;
   nextTaskId += 1;
 
-  const { onProgress } = options ?? {};
+  const { onProgress, startMs, endMs } = options ?? {};
+  if (__DEV__ && typeof endMs === 'number' && endMs > 0 && endMs <= (startMs ?? 0)) {
+    console.warn(
+      `react-native-pose-detection: endMs (${endMs}) is not after startMs (${startMs ?? 0}). Both are ` +
+        'positions in the video, so for a length add it to startMs.',
+    );
+  }
   const subscription = onProgress
     ? module.addListener('onVideoProgress', (event: { taskId: number; progress: number }) => {
         if (event.taskId === taskId) onProgress(event.progress);

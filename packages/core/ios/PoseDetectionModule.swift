@@ -22,8 +22,11 @@ public class PoseDetectionModule: Module {
       PoseLog.stopStream()
       self?.stopLogFlush()
     }
-    OnDestroy { [weak self] in
+    OnDestroy { [weak self, runtime = CancelRegistry.openRuntime()] in
       self?.stopLogFlush()
+      // Nobody is left to hear these jobs, and the next runtime's would wait behind them.
+      StaticDetection.cancelAll(upTo: runtime)
+      PoseExport.cancelAll(upTo: runtime)
     }
 
     Events("onVideoProgress", "onExportProgress", "onLog")
@@ -45,15 +48,15 @@ public class PoseDetectionModule: Module {
       }
     }
 
-    AsyncFunction("detectOnVideo") { (uri: String, options: [String: Any]?, taskId: Int, promise: Promise) in
+    AsyncFunction("detectOnVideo") { [weak self] (uri: String, raw: [String: Any]?, taskId: Int, promise: Promise) in
       StaticDetection.enqueue(taskId: taskId)
       StaticDetection.queue.async { [weak self] in
         do {
           let buffer = try StaticDetection.detectVideo(
             uri: uri,
-            options: StaticOptions.forVideo(options),
-            angleJoints: angleJoints(from: options),
-            selection: selection(from: options),
+            options: StaticOptions.forVideo(raw),
+            angleJoints: angleJoints(from: raw),
+            selection: selection(from: raw),
             taskId: taskId,
             onProgress: { progress in
               self?.sendEvent("onVideoProgress", ["taskId": taskId, "progress": progress])
@@ -70,11 +73,11 @@ public class PoseDetectionModule: Module {
       StaticDetection.cancel(taskId: taskId)
     }
 
-    AsyncFunction("exportPose") { (uri: String, options: [String: Any]?, taskId: Int, promise: Promise) in
+    AsyncFunction("exportPose") { [weak self] (uri: String, raw: [String: Any]?, taskId: Int, promise: Promise) in
       PoseExport.enqueue(taskId: taskId)
       PoseExport.queue.async { [weak self] in
         do {
-          let summary = try PoseExport.run(uri: uri, raw: options, taskId: taskId) { progress in
+          let summary = try PoseExport.run(uri: uri, raw: raw, taskId: taskId) { progress in
             self?.sendEvent("onExportProgress", ["taskId": taskId, "progress": progress])
           }
           promise.resolve(summary.payload)

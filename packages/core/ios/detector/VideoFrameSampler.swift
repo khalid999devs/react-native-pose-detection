@@ -39,7 +39,7 @@ final class VideoFrameSampler {
     orientation = VideoFrameSampler.orientation(for: AssetCompat.preferredTransform(track))
     // Capped and even, like an export's canvas; the decoder scales to it.
     let scaled = exportCanvasSize(display: AssetCompat.naturalSize(track), maxSize: VideoFrameSampler.maxLongSide)
-    let turned = orientation == .left || orientation == .right
+    let turned = [.left, .right, .leftMirrored, .rightMirrored].contains(orientation)
     size = turned ? CGSize(width: scaled.height, height: scaled.width) : scaled
 
     do {
@@ -119,6 +119,11 @@ final class VideoFrameSampler {
     case (0, 1, -1, 0): return .right
     case (0, -1, 1, 0): return .left
     case (-1, 0, 0, -1): return .down
+    // A recording mirrored by the front camera keeps the flip in the track, not in the pixels.
+    case (-1, 0, 0, 1): return .upMirrored
+    case (1, 0, 0, -1): return .downMirrored
+    case (0, 1, 1, 0): return .leftMirrored
+    case (0, -1, -1, 0): return .rightMirrored
     default: return .up
     }
   }

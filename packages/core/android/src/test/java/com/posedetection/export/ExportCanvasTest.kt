@@ -1,6 +1,8 @@
 package com.posedetection.export
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -56,6 +58,35 @@ class ExportCanvasTest {
         val canvas = ExportCanvas.size(1080, 1920, 960)
         assertEquals(540, canvas[0])
         assertEquals(960, canvas[1])
+    }
+
+    @Test
+    fun `a canvas the encoder takes is not touched`() {
+        val canvas = intArrayOf(1080, 1920)
+        assertSame(canvas, ExportCanvas.fit(canvas) { _, _ -> true })
+    }
+
+    @Test
+    fun `a canvas above the encoder's limit shrinks to the largest it takes`() {
+        val fitted = ExportCanvas.fit(intArrayOf(3840, 2160)) { width, height -> width <= 1920 && height <= 1088 }
+        assertArrayEquals(intArrayOf(1920, 1080), fitted)
+    }
+
+    @Test
+    fun `a fitted canvas is even, smaller and keeps its shape`() {
+        for (source in listOf(intArrayOf(1920, 1440), intArrayOf(1920, 1920), intArrayOf(4032, 3024))) {
+            val fitted = ExportCanvas.fit(source) { width, height -> width <= 1920 && height <= 1088 }
+            assertEquals(0, fitted[0] % 2)
+            assertEquals(0, fitted[1] % 2)
+            assertTrue(fitted[1] in 1000..1088)
+            assertEquals(source[0].toFloat() / source[1], fitted[0].toFloat() / fitted[1], 0.01f)
+        }
+    }
+
+    @Test
+    fun `a canvas no smaller size helps is left as asked`() {
+        val fitted = ExportCanvas.fit(intArrayOf(64, 48)) { width, height -> width >= 96 && height >= 96 }
+        assertArrayEquals(intArrayOf(64, 48), fitted)
     }
 
     /** 1080 / 400 is near a phone's density of 3, so a lineWidth of 3 lands near its 9 px. */

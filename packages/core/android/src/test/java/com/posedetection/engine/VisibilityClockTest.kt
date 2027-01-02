@@ -129,4 +129,18 @@ class VisibilityClockTest {
         clock.apply(landmarks, 100.0 + VisibilityClock.HANDOVER_MAX_GAP_MS + 1.0)
         assertEquals(0.3f, visibility(landmarks), 0f)
     }
+
+    @Test
+    fun `a hidden joint stays hidden after a handover across a long gap`() {
+        run(listOf(0.3f, 0.3f), 100.0)
+        clock.handOver()
+
+        // 0.3 to 0.35 is a move one filter could make, so only the gap says that it was two.
+        val resumed = 100.0 + VisibilityClock.HANDOVER_MAX_GAP_MS + 1.0
+        for (index in 0 until 5) {
+            val landmarks = frame(0.35f)
+            clock.apply(landmarks, resumed + index * 100.0)
+            assertEquals(0.35f, visibility(landmarks), 1e-5f)
+        }
+    }
 }

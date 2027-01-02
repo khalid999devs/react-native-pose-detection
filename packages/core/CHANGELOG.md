@@ -4,44 +4,159 @@ All notable changes to this package are documented here. Versions follow
 [semantic versioning](https://semver.org), and every published version is an annotated `v*` tag
 on the commit that was published.
 
-## Unreleased
+## 0.2.3
 
-Expo SDK 58 and React Native 0.88 support, and a fix for Android release builds. The API, the Swift
-and the Kotlin are the same as in 0.2.2.
+Expo SDK 58 and React Native 0.88 support, detection that works in shrunk Android release builds, and
+fixes from a check of the whole package: camera, engine, photos and videos, and the setup tool. Nothing
+in the API was removed or renamed.
 
 **Take this version before you move to SDK 58.** SDK 58 shrinks Android release builds by default,
 and 0.2.x up to 0.2.2 detects nothing in a shrunk build.
 
 ### Upgrading
 
-**From 0.2.x:** nothing to change, on SDK 56, 57 or 58.
+**From 0.2.x:** your code does not have to change. No prop, method, type, event or option was removed or
+renamed, and a project that 0.2.2 set up needs no change. Most fixes are native, so build the app again:
+an over-the-air update alone is not enough. The steps, a short check for your app and how to go back are in
+[Updating](https://khalid999devs.github.io/react-native-pose-detection/updating).
+
+What a working app may notice:
+
+- **Velocity is steadier, and slightly different.** It now uses the time between two pictures, not
+  between two results. If you tuned a `velocityX` or `velocityY` trigger, try it again. On slow phones
+  velocity was always empty and `smoothing` did nothing. Both work now, so such a trigger can fire there
+  for the first time.
+- **`pause()` lasts** until `resume()`, a change of `active`, or the camera leaving the screen and coming
+  back. A prop change, `startDetection()` or a trip to the background used to end it. `resume()` does not
+  start a camera that `active={false}` keeps off.
+- **`facing="auto"` keeps the lens** that `switchCamera()` chose when the camera restarts. To always come
+  back to the front camera, set `facing="front"`.
+- **`batched` mode delivers the last poses.** `onPoseBatch` runs once more right after detection stops.
+  With `flushMs` above about 1600, batches come sooner than you asked, where poses used to be lost.
+- **A failed start is tried again** when you change `facing`, `profile` or `resolution`, so `onError` can
+  be called a second time.
+- **Errors and typos show up in development.** Without an `onError`, camera errors are printed to the
+  console. An exception in your own `onPose` is printed with its stack and no longer costs the poses after
+  it. A misspelled value such as `delegate="GPU"` prints a warning and still means the default, as before.
+  A release build prints none of this.
+- **Google Play offers your app to devices without a back camera.** If yours needs one, declare
+  `android.hardware.camera` as required in your own manifest.
+- **`doctor` can fail where it passed before:** in a bare app where Expo modules are not set up, and on
+  an empty iOS camera permission text.
 
 **Moving your app to SDK 58:** upgrade Expo and React Native together, as you would without this
 package, then run `npx react-native-pose-detection doctor`. A bare app also needs Kotlin 2.2 or
 newer in `android/build.gradle`, which Expo SDK 58 requires.
 
+**Starting a new app on SDK 59**, which is not stable yet: on iOS it needs one setting, see
+[Expo SDK 59 on iOS](https://khalid999devs.github.io/react-native-pose-detection/installation#expo-sdk-59-on-ios).
+
 ### Fixed
 
-- **Android:** detection works in release builds shrunk with R8. The camera opened, and then every
-  detector failed with `DETECTOR_INIT_FAILED`, in release builds only. The package now ships the rule
-  that keeps the classes MediaPipe looks up by name.
+#### Detection, on both platforms
 
-### Tested
+- Stopping detection could leave a frozen skeleton on the preview, with `snapshot()` still returning the
+  old pose. The same happened when the phone was too hot to detect, and on iOS when another app took the
+  camera. A trigger with `minDurationMs` counted that time as held.
+- When somebody else became the tracked person, a hold carried on from one person to the next.
+- Changing the `triggers` list lost the rep in progress in every trigger. Now only the ones you changed
+  start over.
+- `batched` lost poses with a `flushMs` above about two seconds, and the end of a recording came at the
+  start of the next one.
+- `throttled` delivered about 8.5 poses a second at its default of 10.
+- One pose could carry another joint's numbers just after `data.select` changed.
+- A detector that kept failing was not replaced at one or two frames a second.
 
-Built from the packed package, on both platforms: new Expo apps on SDK 56, 57 and 58, and new bare
-apps on React Native 0.85, 0.86 and 0.88. The SDK 59 beta builds too.
+#### iOS camera
+
+- The front camera was sideways on iPhone 17 models, and upside down in landscape on every iPhone with
+  iOS 17 or newer. The landmarks were turned the same way.
+- A camera opened in landscape stayed in portrait until the phone turned.
+- One memory warning ended detection, with the preview still running and no error.
+- A failed detector was never reported and never replaced. It is now restarted, and after a second
+  failure `delegate="auto"` moves to the CPU.
+- The camera comes back after iOS resets its media services. One that cannot run reports
+  `CAMERA_START_FAILED`.
+- 1080p failed to start on iPads whose front camera stops at 720p. They now get 720p.
+- `targetFps={7.5}` was ignored, as was any other fraction. It now counts as 7, as on Android.
+- The app could crash when the camera left the screen, or when a prop such as `maxPoses` rebuilt the
+  detector, in the middle of a picture.
+
+#### Android camera
+
+- Detection works in release builds shrunk with R8. The camera opened, and then every detector failed
+  with `DETECTOR_INIT_FAILED`, in release builds only. The package now ships the rule that keeps the
+  classes MediaPipe looks up by name.
+- A camera opened in landscape could draw the skeleton beside the body.
+- Low memory while the camera was on screen could end detection for good.
+- Android 7.0 to 8.1 cannot run MediaPipe's detector, although the guides listed them. The app still
+  installs there, and `onError` now says once that detection needs Android 9.
+- `lineWidth: 0` and `pointRadius: 0` still drew a thin line and a dot.
+- The overlay is no longer drawn again for every picture while nobody is in the frame.
+- Turning the phone left the preview sideways on some devices, and the closed screen stayed in memory.
+
+#### Photos, videos and `exportPose`
+
+- iOS: `exportPose` could hang for good on a video with sound.
+- iOS: a video that the front camera saved mirrored was read sideways and exported squashed.
+- HDR videos were exported with washed-out colors. iOS now converts them, and so does Android 12 or newer
+  on phones whose decoder can.
+- Android: an iPhone's Dolby Vision video failed on phones that cannot decode Dolby Vision.
+- Android: a slow start, or a pause to cool down, could end a video with `VIDEO_DECODE_FAILED`.
+- Android: a photo URL that stopped answering blocked every later photo and video. It now fails after 30
+  seconds.
+- Android: a path with `#`, `?`, `%` or `:` in the file name failed.
+- Android: the vowel signs of Bangla, Hindi and similar scripts were dropped from an export's file name.
+- Android: a relative `directory` failed with an unclear message. It now says what is accepted, as iOS does.
+- Android: a video larger than the phone can encode is exported smaller, where it used to fail.
+- iOS: `exportPose` looked for a pose less often than `fps` asked.
+- `select: []` returned poses without joints. As on the camera, it now means all of them.
+- Reloading JavaScript during a job left it running, with new jobs waiting behind it.
+
+#### Setup: config plugin, `fetch-model` and `doctor`
+
+- `fetch-model` puts the model back into an iOS app target that lost it, keeps it in a second target when
+  you switch models, and works in an app that has its own `ios/Resources` folder.
+- A busy model server is tried three times and the part already downloaded is kept. An interrupted
+  download no longer makes the next one wait a minute.
+- `skipDownload` works when the cache folder cannot be created, and a failed download behind a proxy says
+  what to set.
+- `doctor` no longer reads an App Clip, a watch app or a commented-out `minSdkVersion` by mistake.
+- Yarn 1 accepts the package on Node 20.19 and 22.13, as React Native does.
+
+### Added
+
+- `overlay.color` takes every color React Native does, such as `'#fff'`, `'rgba(0, 229, 255, 0.5)'` and
+  `'tomato'`. Eight digits are still read as `#AARRGGBB`.
+- `useCameraPermission` notices when the user allows the camera in Android's Settings and comes back.
+- In development, a console line explains why nothing happens in Expo Go, in an app that was not built
+  again after installing, with `onPose` but no `data.mode`, with a misspelled prop value or joint name, and
+  with an `endMs` that is not after `startMs`.
+- `prebuild` warns about a plugin option it does not know, such as `modle`, where it used to install the
+  default model without a word.
+- A privacy manifest for the iOS code, which Apple asks for.
+- A short skill for coding assistants in `skills/`, which Expo, pnpm and the `skills` tool can link into
+  a project. Nothing reads it unless you ask, and it adds nothing to an app.
 
 ### Changed
 
 - `doctor` and `fetch-model` know the React Native 0.88 and Expo SDK 58 pair, and suggest it on a React
   Native that no Expo SDK is built for, such as 0.87.
-- The installation guide covers `npx install-expo-modules@latest` on each React Native version, and
-  the two things to check after it.
+- The guides say
+  [what MediaPipe sends to Google](https://khalid999devs.github.io/react-native-pose-detection/installation#what-mediapipe-sends-to-google),
+  which belongs in your privacy policy and in the privacy forms of both stores. Nothing changed in what it
+  sends. `SECURITY.md` said that there was no telemetry, which was wrong.
+- The recipes page has worked triggers for squats, holds and jumps, and for nobody in the frame.
 
 ### Security
 
-- Every open advisory in the development tooling is fixed: 71 on GitHub, none of which reached the
-  published package. It still installs no dependencies of its own.
+- Every open advisory in the development tooling is fixed. None of them reached the published package,
+  which still installs no dependencies of its own.
+
+### Tested
+
+Built from the packed package, on both platforms: new Expo apps on SDK 56, 57 and 58, and new bare
+apps on React Native 0.85, 0.86 and 0.88.
 
 ## 0.2.2
 
@@ -96,11 +211,6 @@ straight to 0.2.2. The full details are in the
   the [0.2.0](https://github.com/khalid999devs/react-native-pose-detection/releases/tag/v0.2.0)
   and [0.2.1](https://github.com/khalid999devs/react-native-pose-detection/releases/tag/v0.2.1)
   notes.
-
-### Tested
-
-Built from the packed package, on both platforms: new Expo apps on SDK 56, 57 and 58, and new bare
-apps on React Native 0.85, 0.86 and 0.88. The SDK 59 beta builds too.
 
 ### Changed
 
@@ -190,11 +300,6 @@ these first.
   replacing the global level.
 - **Android `delegate="auto"`** starts on the CPU and moves to the GPU once it is ready, so
   `onReady` reports `'CPU'` and `onPerformanceChange` reports the move with reason `'delegate'`.
-
-### Tested
-
-Built from the packed package, on both platforms: new Expo apps on SDK 56, 57 and 58, and new bare
-apps on React Native 0.85, 0.86 and 0.88. The SDK 59 beta builds too.
 
 ### Changed
 

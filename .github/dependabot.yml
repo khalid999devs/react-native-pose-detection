@@ -1,15 +1,8 @@
 version: 2
 
-# Routine npm version-update PRs are disabled (open-pull-requests-limit: 0). The
-# github-actions ecosystem below is left on.
-#
-# Security updates are NOT affected. Dependabot still opens a PR for any
-# advisory affecting this repository, because those come from the security
-# alerts system rather than from this schedule.
-#
-# The whole toolchain was brought current in August 2026. Re-enable routine
-# updates by raising the limit when the project has an actual release cadence
-# and someone to triage the noise.
+# Quiet on purpose. Alerts stay on for everything. Pull requests come as one for all open security
+# fixes, and one a quarter for the pinned actions, since one per package only queued up CI runs.
+# Routine npm updates are done by hand before a release, so their limit is 0.
 
 updates:
   - package-ecosystem: npm
@@ -20,6 +13,10 @@ updates:
     commit-message:
       prefix: 'chore(deps)'
       prefix-development: 'chore(deps-dev)'
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ['*']
     ignore:
       # Pinned deliberately, see docs/adr/0007-pin-mediapipe-0-10-35.md
       - dependency-name: 'com.google.mediapipe:tasks-vision'
@@ -38,11 +35,11 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: monthly
-    open-pull-requests-limit: 5
+      interval: quarterly
+    open-pull-requests-limit: 1
     commit-message:
       prefix: 'ci'
     groups:
-      # init and analyze must move together: a run whose two steps differ in version fails.
-      codeql:
-        patterns: ['github/codeql-action*']
+      # All together, which also keeps CodeQL's init and analyze on one version, as they must be.
+      actions:
+        patterns: ['*']

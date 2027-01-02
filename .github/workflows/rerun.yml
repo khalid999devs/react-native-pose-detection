@@ -1,0 +1,46 @@
+name: Rerun
+
+# GitHub sometimes has no macOS runner to give and fails the job without starting it, which turns
+# the badge red with nothing broken. Only such a job gets another try, never one that ran and failed.
+on:
+  workflow_run:
+    workflows: [CI, Compatibility]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  rerun:
+    name: Retry jobs that never got a runner
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          waiting=0
+          for job in $(gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion == "cancelled" and (.steps | length) == 0) | .id'); do
+            gh api "repos/$REPO/check-runs/$job/annotations" --jq '.[].message' \
+              | grep -q 'not acquired by Runner' && waiting=1
+          done
+          if [ "$waiting" -eq 0 ]; then
+            echo 'Every job got a runner, so there is nothing to retry.'
+            exit 0
+          fi
+          sleep $((ATTEMPT * 600))
+          # A rerun of an older commit would cancel or hold up the newer one's run.
+          head=$(git ls-remote "https://github.com/$HEAD_REPO" "refs/heads/$BRANCH" | cut -f1)
+          if [ "$head" != "$SHA" ]; then
+            echo 'The branch has moved on.'
+            exit 0
+          fi
+          gh run rerun "$RUN" --failed --repo "$REPO"

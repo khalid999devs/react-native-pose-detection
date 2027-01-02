@@ -65,10 +65,11 @@ internal fun Number.clamped(
 }
 
 internal fun parseColor(value: Any?): Int? {
-    val text = value as? String ?: return null
+    val text = (value as? String ?: return null).trim()
     return try {
         Color.parseColor(text)
-    } catch (error: IllegalArgumentException) {
+    } catch (error: RuntimeException) {
+        // Not only IllegalArgumentException: an empty string throws StringIndexOutOfBoundsException.
         PoseLog.warn(LogCategory.OVERLAY) { "could not parse the color \"$text\": ${error.message}" }
         null
     }

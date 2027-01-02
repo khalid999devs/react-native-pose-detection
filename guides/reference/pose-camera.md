@@ -32,7 +32,7 @@ layout moves them.
 | `delegate` | `'auto' \| 'gpu' \| 'cpu'` | `'auto'` | auto verifies GPU, falls back to CPU. On Android it starts on the CPU and moves to the GPU once that has built |
 | `targetFps` | `'auto' \| number` | `'auto'` | a number replaces the governed rate, capped by the camera and by what the device can finish. [performance](../performance.md) |
 | `resolution` | `'auto' \| '480p' \| '720p' \| '1080p'` | `'auto'` | preview |
-| `analysisResolution` | `'auto' \| '360p' \| '480p' \| '720p'` | `'auto'` | what the model sees |
+| `analysisResolution` | `'auto' \| '360p' \| '480p' \| '720p'` | `'auto'` | what the model sees. On iOS never taller than the preview |
 | `thermalPolicy` | `'adaptive' \| 'critical-only' \| 'off'` | `'adaptive'` | `off` stops the response, not the reporting |
 | `maxPoses` | `number` (1 to 5) | `1` | above 1, triggers, frames and the overlay use the primary pose: largest box, ties by distance from center. A ceiling, not a promise: pair it with `minConfidence` |
 | `minConfidence` | `number` (0.1 to 1) | from `maxPoses` | how sure the model has to be before it calls something a body. Rebuilds the landmarker when it changes |
@@ -52,7 +52,7 @@ Any explicit value pins that axis. The rest stay automatic.
 type OverlayConfig = {
   landmarks?: boolean;       // the joints, default true
   connections?: boolean;     // the bones between them, default true
-  color?: string;            // '#RRGGBB', '#AARRGGBB' or a color name, default '#00E5FF'
+  color?: string;            // any React Native color, default '#00E5FF'
   lineWidth?: number;        // points, default 3
   pointRadius?: number;      // points, default 4
   minVisibility?: number;    // hide low-confidence joints, default 0.5
@@ -69,6 +69,12 @@ type AngleOverlay = {
   minVisibility?: number;   // hide when tracking is poor, default 0.5
 };
 ```
+
+`color` takes what React Native takes: `'#fff'`, `'#00E5FF'`, `'rgba(0, 229, 255, 0.5)'`, `'tomato'`.
+Two things differ. Eight-digit hex is `'#AARRGGBB'`, with alpha first, so half-transparent cyan is
+`'#8000E5FF'`. And `'green'`, `'gray'`, `'lightgray'` and `'darkgray'` are Android's colors, so
+`'green'` is `#00FF00`. A text that is no color keeps the default. [`exportPose()`](../files.md#painting-a-copy)
+reads colors the same way.
 
 Native clamps every number here rather than trusting it, because an overlay config is the kind of
 thing that gets built from app state and skips the type checker. `lineWidth` and `pointRadius`
@@ -110,7 +116,7 @@ and drained in one zero-copy read per emission. An unknown `mode`, or a joint na
 data?: {
   mode?: 'off' | 'throttled' | 'batched' | 'live';   // default 'off'
   throttleMs?: number;      // 'throttled' only, default 100
-  flushMs?: number;         // 'batched' only, default 500
+  flushMs?: number;         // 'batched' only, default 500; sooner once 48 frames wait
   landmarks?: boolean;      // default true
   worldLandmarks?: boolean; // default false
   angles?: boolean | readonly AngleJointName[];
@@ -136,8 +142,10 @@ See [data delivery](../data-delivery.md).
 triggers?: readonly Trigger[];
 ```
 
-Validated during render, so a bad config throws `PoseConfigError` at the call site rather than
-becoming a trigger that silently never fires. The evaluator runs on both platforms. See
+Validated during render, so a malformed config throws `PoseConfigError` at the call site rather than
+becoming a trigger that silently never fires. The evaluator runs on both platforms. Changing the
+list keeps the state of every trigger that did not change, see
+[evaluation](./trigger-schema.md#evaluation). See
 [trigger schema](./trigger-schema.md).
 
 ## Diagnostics
@@ -186,7 +194,7 @@ measured in body spans per second rather than in frame widths, so a distant subj
 like a near one. Lower `minCutoff` smooths a still body harder; higher `beta` gets out of the way
 of fast movement sooner. The filter starts over when the pose is lost, the camera switches, a
 different person becomes the largest body, or frames stop for longer than two and a half
-intervals at the current rate. Visibility is never smoothed: it is a confidence, not a position.
+intervals at the current rate, or at the rate the phone really manages if that is slower. Visibility is never smoothed: it is a confidence, not a position.
 
 ### maxPoses and minConfidence
 

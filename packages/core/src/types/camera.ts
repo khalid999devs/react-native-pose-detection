@@ -83,7 +83,7 @@ export type AngleOverlay = {
   label?: boolean;
   /** Arc radius in points. Default 40. */
   radius?: number;
-  /** Defaults to the overlay color. */
+  /** As `OverlayConfig.color`. Defaults to the overlay color. */
   color?: string;
   /** Decimal places on the label, 0 to 3; larger values are capped. Default 0. */
   decimals?: number;
@@ -94,6 +94,7 @@ export type AngleOverlay = {
 export type OverlayConfig = {
   landmarks?: boolean;
   connections?: boolean;
+  /** Any React Native color, but eight-digit hex is `#AARRGGBB`. Default `'#00E5FF'`. */
   color?: string;
   /** Points. Default 3. */
   lineWidth?: number;
@@ -114,7 +115,7 @@ export type DataConfig = {
   mode?: DataMode;
   /** `'throttled'` only. Default 100. */
   throttleMs?: number;
-  /** `'batched'` only. Default 500. */
+  /** `'batched'` only. Default 500. A batch also goes out once 48 frames wait. */
   flushMs?: number;
   landmarks?: boolean;
   worldLandmarks?: boolean;

@@ -4,7 +4,7 @@
 //
 // Writes pose-photo.jpg; pose-photo-exif6.jpg, stored sideways with EXIF orientation 6 as a phone
 // saves a portrait photo; and pose-clip.mp4, 3 s at 30 fps stored sideways with a track transform,
-// the person drifting 3 px a frame. Each is checked to decode upright.
+// the person drifting 3 px a frame, over 10 s of sound. Each is checked to decode upright.
 
 import AVFoundation
 import CoreGraphics
@@ -23,6 +23,9 @@ let uprightWidth = 1_400
 let uprightHeight = 786
 let frameCount = 90
 let shiftPerFrame = 3
+let soundRate = 44_100
+// An export that waits on its sound only stalls when there is over a second of it.
+let soundSeconds = max(10, frameCount / 30)
 let colorSpace = CGColorSpaceCreateDeviceRGB()
 let bitmapInfo = CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
 
@@ -154,12 +157,93 @@ let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sour
   kCVPixelBufferWidthKey as String: uprightHeight,
   kCVPixelBufferHeightKey as String: uprightWidth
 ])
+let soundInput = AVAssetWriterInput(mediaType: .audio, outputSettings: [
+  AVFormatIDKey: kAudioFormatMPEG4AAC,
+  AVSampleRateKey: soundRate,
+  AVNumberOfChannelsKey: 1,
+  AVEncoderBitRateKey: 64_000
+])
+soundInput.expectsMediaDataInRealTime = false
 writer.add(input)
+writer.add(soundInput)
 writer.startWriting()
 writer.startSession(atSourceTime: .zero)
 
+var soundFormat: CMAudioFormatDescription?
+var soundLayout = AudioStreamBasicDescription(
+  mSampleRate: Double(soundRate),
+  mFormatID: kAudioFormatLinearPCM,
+  mFormatFlags: kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked,
+  mBytesPerPacket: 2,
+  mFramesPerPacket: 1,
+  mBytesPerFrame: 2,
+  mChannelsPerFrame: 1,
+  mBitsPerChannel: 16,
+  mReserved: 0
+)
+CMAudioFormatDescriptionCreate(
+  allocator: nil,
+  asbd: &soundLayout,
+  layoutSize: 0,
+  layout: nil,
+  magicCookieSize: 0,
+  magicCookie: nil,
+  extensions: nil,
+  formatDescriptionOut: &soundFormat
+)
+
+/// A tenth of a second of a quiet 440 Hz tone.
+func tone(at start: Int) -> CMSampleBuffer {
+  let samples = (start..<start + soundRate / 10).map { index in
+    Int16(3_000 * sin(2 * .pi * 440 * Double(index) / Double(soundRate)))
+  }
+  let size = samples.count * 2
+  var block: CMBlockBuffer?
+  CMBlockBufferCreateWithMemoryBlock(
+    allocator: nil,
+    memoryBlock: nil,
+    blockLength: size,
+    blockAllocator: nil,
+    customBlockSource: nil,
+    offsetToData: 0,
+    dataLength: size,
+    flags: kCMBlockBufferAssureMemoryNowFlag,
+    blockBufferOut: &block
+  )
+  guard let block, let soundFormat else { fatalError("no buffer for the sound") }
+  CMBlockBufferReplaceDataBytes(with: samples, blockBuffer: block, offsetIntoDestination: 0, dataLength: size)
+  var made: CMSampleBuffer?
+  CMAudioSampleBufferCreateReadyWithPacketDescriptions(
+    allocator: nil,
+    dataBuffer: block,
+    formatDescription: soundFormat,
+    sampleCount: samples.count,
+    presentationTimeStamp: CMTime(value: CMTimeValue(start), timescale: CMTimeScale(soundRate)),
+    packetDescriptions: nil,
+    sampleBufferOut: &made
+  )
+  guard let made else { fatalError("could not make the sound") }
+  return made
+}
+
+var soundPosition = 0
+var soundDone = false
+
+/// All the sound the writer takes now. It holds the video back until the sound has caught up.
+func feedSound() {
+  while !soundDone, soundInput.isReadyForMoreMediaData {
+    soundInput.append(tone(at: soundPosition))
+    soundPosition += soundRate / 10
+    if soundPosition >= soundRate * soundSeconds {
+      soundInput.markAsFinished()
+      soundDone = true
+    }
+  }
+}
+
 for frame in 0..<frameCount {
   while !input.isReadyForMoreMediaData {
+    feedSound()
     usleep(1_000)
   }
   var made: CVPixelBuffer?
@@ -181,6 +265,10 @@ for frame in 0..<frameCount {
   adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 30))
 }
 input.markAsFinished()
+while !soundDone, writer.status == .writing {
+  feedSound()
+  usleep(1_000)
+}
 let finished = DispatchSemaphore(value: 0)
 writer.finishWriting { finished.signal() }
 finished.wait()

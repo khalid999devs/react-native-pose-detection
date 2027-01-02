@@ -48,14 +48,16 @@ JavaScript.
 - **Hold and isometric timers.** A position held is `emit: 'while'` with a `throttleMs`: one
   event per second for as long as the body stays inside the window. `minDurationMs` keeps a
   drive-by through the position from starting the clock. Planks, wall sits, balance holds.
-- **Jumps and airtime.** Takeoff is upward velocity of the center of mass; the cycle's duration
-  is the flight time. Feasible as a relative measure; treat height computed from it as an
+- **Jumps and airtime.** Takeoff is upward velocity of the center of mass, which is a **negative**
+  `velocityY` because `y` grows downward. With an `exit` for the landing, the cycle's duration is the
+  flight time. Feasible as a relative measure; treat height computed from it as an
   estimate, because it assumes takeoff and landing at the same height and moves with frame rate.
 - **Position and posture checks.** Comparing one joint against another needs no numbers at all:
   a wrist above a shoulder, a nose sinking below it. With `minDurationMs` this becomes a posture
   warning that fires once, not thirty times a second.
 - **Presence and framing.** `visibility` conditions tell you the joints your logic needs are
-  actually seen, and they are the gate every other trigger should stand behind. When you need
+  actually seen, and they are the gate every other trigger should stand behind. They cannot tell you
+  that somebody left: [nobody in frame](#nobody-in-frame) shows what does. When you need
   how much of the frame the body fills, `bodySpan` rides on every frame through
   [data delivery](./data-delivery.md) rather than in a condition.
 - **Capture on the moment.** `snapshot: true` claims the exact frame a trigger fired on, so "the
@@ -63,6 +65,188 @@ JavaScript.
 - **Form deviation.** A second trigger watching the failure shape of the first: the hip angle
   leaving its window mid-plank, a knee collapsing inward past a bound. Feasible as long as the
   deviation reads on one of the signals above.
+
+## Worked examples
+
+The numbers below are starting points. Tune them with your own camera position and your own users.
+Each example asks for the camera permission elsewhere, as [getting started](./getting-started.md#first-camera)
+shows.
+
+### Count squats
+
+```tsx
+import { useState } from 'react';
+import { Text, View } from 'react-native';
+import { PoseCamera, type Trigger } from 'react-native-pose-detection';
+
+const TRIGGERS: Trigger[] = [
+  {
+    id: 'squat',
+    enter: { angle: 'leftKnee', below: 90 },
+    exit: { angle: 'leftKnee', above: 160 },
+    emit: 'cycle',
+    debounceMs: 300,
+  },
+];
+
+export function SquatCounter() {
+  const [reps, setReps] = useState(0);
+
+  return (
+    <View style={{ flex: 1 }}>
+      <PoseCamera style={{ flex: 1 }} triggers={TRIGGERS} onTrigger={(e) => setReps(e.count)} />
+      <Text>{reps} squats</Text>
+    </View>
+  );
+}
+```
+
+`cycle` fires when the body stands again, so a squat that never comes back up is not counted.
+
+### Time a hold
+
+Both hands over the head, with the seconds running while the pose is held. `holding` repeats during
+the hold and `held` fires once at its end, with the length:
+
+```tsx
+import { useRef, useState } from 'react';
+import { Text, View } from 'react-native';
+import { PoseCamera, type Condition, type Trigger } from 'react-native-pose-detection';
+
+// y grows downward, so a hand over the head is `below` the nose.
+const ARMS_UP: Condition = {
+  all: [
+    { landmarkY: 'leftWrist', below: 'nose' },
+    { landmarkY: 'rightWrist', below: 'nose' },
+  ],
+};
+
+const ARM_DOWN: Condition = {
+  any: [
+    { landmarkY: 'leftWrist', above: 'nose' },
+    { landmarkY: 'rightWrist', above: 'nose' },
+  ],
+};
+
+const TRIGGERS: Trigger[] = [
+  { id: 'holding', enter: ARMS_UP, emit: 'while', minDurationMs: 1000, throttleMs: 1000 },
+  { id: 'held', enter: ARMS_UP, exit: ARM_DOWN, emit: 'cycle', minDurationMs: 1000 },
+];
+
+export function HoldTimer() {
+  const [seconds, setSeconds] = useState(0);
+  const [last, setLast] = useState(0);
+  const startedAt = useRef<number | null>(null);
+
+  return (
+    <View style={{ flex: 1 }}>
+      <PoseCamera
+        style={{ flex: 1 }}
+        triggers={TRIGGERS}
+        onTrigger={(e) => {
+          if (e.id === 'holding') {
+            // The first event comes one second in, after `minDurationMs`.
+            startedAt.current ??= e.timestamp - 1000;
+            setSeconds(Math.round((e.timestamp - startedAt.current) / 1000));
+          } else {
+            startedAt.current = null;
+            setSeconds(0);
+            setLast(Math.round((e.durationMs ?? 0) / 1000));
+          }
+        }}
+      />
+      <Text>
+        {seconds} s now, {last} s last time
+      </Text>
+    </View>
+  );
+}
+```
+
+`minDurationMs` counts at both ends: a hand that passes by does not start the hold, and a wobble
+shorter than a second does not end it. Somebody who walks out of view mid-hold has not ended it
+either, so add [nobody in frame](#nobody-in-frame) if that matters.
+
+### Count jumps
+
+```tsx
+import { useState } from 'react';
+import { Text, View } from 'react-native';
+import { PoseCamera, type Trigger } from 'react-native-pose-detection';
+
+const TRIGGERS: Trigger[] = [
+  {
+    id: 'jump',
+    enter: {
+      all: [
+        { visibility: 'leftAnkle', above: 0.5 },
+        { visibility: 'rightAnkle', above: 0.5 },
+        { velocityY: 'centerOfMass', below: -0.4 }, // negative is upward
+      ],
+    },
+    emit: 'enter',
+    debounceMs: 1500,
+  },
+];
+
+export function JumpCounter() {
+  const [jumps, setJumps] = useState(0);
+
+  return (
+    <View style={{ flex: 1 }}>
+      <PoseCamera
+        style={{ flex: 1 }}
+        triggers={TRIGGERS}
+        onTrigger={() => setJumps((n) => n + 1)}
+      />
+      <Text>{jumps} jumps</Text>
+    </View>
+  );
+}
+```
+
+Count the events yourself here: `e.count` is completed cycles, so it is still 0 at the first takeoff.
+Standing up fast also moves the center of mass up. If that counts as a jump, use a larger negative
+number. The speed is in frame heights, so somebody far from the camera moves slower in it.
+
+### Nobody in frame
+
+A trigger reads only frames with a body in them, so nothing fires when somebody leaves, and `onPose`
+stops too. Let a trigger repeat while somebody is there, and treat silence as an empty frame:
+
+```tsx
+import { useEffect, useRef, useState } from 'react';
+import { Text, View } from 'react-native';
+import { PoseCamera, type Trigger } from 'react-native-pose-detection';
+
+const TRIGGERS: Trigger[] = [
+  { id: 'seen', enter: { visibility: 'nose', above: 0.5 }, emit: 'while', throttleMs: 500 },
+];
+
+export function Framed() {
+  const [inFrame, setInFrame] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  return (
+    <View style={{ flex: 1 }}>
+      <PoseCamera
+        style={{ flex: 1 }}
+        triggers={TRIGGERS}
+        onTrigger={() => {
+          setInFrame(true);
+          clearTimeout(timer.current);
+          timer.current = setTimeout(() => setInFrame(false), 1500);
+        }}
+      />
+      <Text>{inFrame ? 'Ready' : 'Step into the frame'}</Text>
+    </View>
+  );
+}
+```
+
+Use a joint your app needs in place of `nose`. Keep the timer well above `throttleMs`, or a slow
+frame reads as an empty one.
 
 ## What is not feasible
 

@@ -32,6 +32,11 @@ Ignoring the promise is fine and common. Awaiting it is the only way to see a fa
 `getState()` is the exception: it reads state JavaScript already mirrors from the events, plus the
 live rate read straight from native, so it stays synchronous.
 
+`pause()` holds until you call `resume()`, change `active`, or the camera leaves the screen and comes
+back, for example under another screen of a native stack. No other prop turns the camera back on. For
+a camera that must stay off while people navigate, use `active={false}`. `resume()` while
+`active={false}` does nothing.
+
 `stopDetection()` stops inference at once and releases the landmarker's GPU resources after a
 minute unused, so a `startDetection()` inside that minute is instant rather than a rebuild.
 
@@ -66,6 +71,9 @@ event to keep state in step. A failed switch rejects the promise as well as rais
 
 A ref method called in the frame or two after `<PoseCamera>` mounts, before the native view
 exists, waits for it rather than failing, for up to a second.
+
+**Use `facing="auto"` with these two.** A `facing` of `'front'` or `'back'` is a fixed choice, and the next
+change of any prop takes the camera back to it. With `'auto'` the lens you switched to stays.
 
 Preserved across a switch, because only the camera is rebound and the detector is never
 recreated:
@@ -106,6 +114,14 @@ function WorkoutScreen() {
 }
 ```
 
+React's `<Activity mode="hidden">` needs `active` too. On Android the hidden camera keeps running, and
+its triggers keep firing. On iOS React Native removes the hidden view, which stops the camera and
+starts its trigger counts over.
+
+**Only one `<PoseCamera>` runs at a time.** Mounting a second one, in a modal for example, stops the
+first, and the first may stay frozen after the second closes. Give each its own `active`, so that
+only the one in front is on.
+
 `active={false}` stops the capture session and parks the landmarker, so coming back within a
 minute detects at once. `detection={false}` is the lighter switch: the preview keeps running and
 only inference stops, which is the one to use while a paused workout still shows the camera.
@@ -116,4 +132,20 @@ Front-camera landmark `x` is **un-mirrored**, coordinates describe the real worl
 preview image. `leftWrist` is the subject's actual left wrist regardless of which camera is used.
 
 The overlay mirrors internally so it still aligns with what's on screen. If you draw your own
-overlay from `onPose` data, you must mirror it yourself for the front camera.
+overlay from `onPose` data, you must mirror it yourself for the front camera, and allow for the
+preview being cropped to fill the view:
+
+```ts
+// `frame` is the analysis size from `onReady`, its two sides turned the way the phone is held.
+function toView(point: { x: number; y: number }, frame: Size, view: Size, front: boolean) {
+  const scale = Math.max(view.width / frame.width, view.height / frame.height);
+  const width = frame.width * scale;
+  const height = frame.height * scale;
+  return {
+    x: (view.width - width) / 2 + (front ? 1 - point.x : point.x) * width,
+    y: (view.height - height) / 2 + point.y * height,
+  };
+}
+```
+
+`Size` is `{ width: number; height: number }`.

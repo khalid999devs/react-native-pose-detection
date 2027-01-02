@@ -54,13 +54,19 @@ export type PoseFrame = {
   /** Visibility-weighted hips 0.5, ankles 0.3, knees 0.2, normalized. `NaN` with none visible. */
   readonly centerOfMass: Vec2;
 
-  /** Center-of-mass movement in normalized units per second. `NaN` on a pose's first frame. */
+  /**
+   * Center-of-mass movement in normalized units per second, measured between exposures. Positive
+   * `y` is downward. `NaN` on a pose's first frame.
+   */
   readonly velocity: Vec2;
 
   /** Shoulder midpoint to ankle midpoint, normalized. Divide by it for scale-free thresholds. */
   readonly bodySpan: number;
 
-  /** Monotonic ms, as `LogEntry.timestamp`. From `detectOnVideo`, the position in the video. */
+  /**
+   * Monotonic ms, as `LogEntry.timestamp`: when the pose became known, not when it was exposed.
+   * From `detectOnVideo`, the position in the video.
+   */
   readonly timestamp: number;
 
   /** Dispatch to result for this frame, in ms. 0 from `detectOnImage` and `detectOnVideo`. */

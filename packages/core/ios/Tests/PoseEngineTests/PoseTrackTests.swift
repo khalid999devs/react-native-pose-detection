@@ -12,6 +12,20 @@ final class PoseTrackTests: XCTestCase {
     XCTAssertEqual(Continuity.maxGapMs(fps: 0), 200, "an unknown rate falls back to the floor")
   }
 
+  func testTheGapFollowsTheFramesOwnCostWhenTheModelMissesTheRate() {
+    XCTAssertEqual(Continuity.maxGapMs(fps: 10, processingMs: 89), 250, "a cost inside the rate changes nothing")
+    XCTAssertEqual(Continuity.maxGapMs(fps: 10, processingMs: 400), 1_000)
+    XCTAssertEqual(Continuity.maxGapMs(fps: 0, processingMs: 400), 1_000)
+  }
+
+  func testAnIntervalIsMeasuredOnlyWithinOneMovement() {
+    XCTAssertEqual(Continuity.elapsedSeconds(previousMs: 5_000, capturedMs: 5_100, maxGapMs: 250), 0.1)
+    XCTAssertEqual(Continuity.elapsedSeconds(previousMs: 5_000, capturedMs: 5_250, maxGapMs: 250), 0.25)
+    XCTAssertTrue(Continuity.elapsedSeconds(previousMs: 5_000, capturedMs: 5_251, maxGapMs: 250).isNaN)
+    XCTAssertTrue(Continuity.elapsedSeconds(previousMs: 5_000, capturedMs: 5_000, maxGapMs: 250).isNaN)
+    XCTAssertTrue(Continuity.elapsedSeconds(previousMs: 0, capturedMs: 100, maxGapMs: 250).isNaN, "no earlier frame")
+  }
+
   func testTheFirstFrameStartsTheTrack() {
     var track = PoseTrack(sampleFps: 10)
     XCTAssertNil(track.advance(body, atMs: 0))

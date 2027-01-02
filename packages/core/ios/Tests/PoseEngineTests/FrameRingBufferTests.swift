@@ -66,10 +66,10 @@ final class FrameRingBufferTests: XCTestCase {
   func testBufferedFramesAreOwedUntilTheyAreDrained() {
     let shape = shape()
     let frames = buffer(shape)
-    frames.submit(frame(shape, 1), timestampMs: 10, processingMs: 2, buffered: false)
+    frames.submit(frame(shape, 1), shape: shape, timestampMs: 10, processingMs: 2, buffered: false)
     XCTAssertFalse(frames.hasBuffered)
 
-    frames.submit(frame(shape, 1), timestampMs: 20, processingMs: 2, buffered: true)
+    frames.submit(frame(shape, 1), shape: shape, timestampMs: 20, processingMs: 2, buffered: true)
     frames.clearLatest()
     XCTAssertTrue(frames.hasBuffered, "still owed after the pose left")
 
@@ -88,7 +88,7 @@ final class FrameRingBufferTests: XCTestCase {
   func testTheBufferIsInThePlatformsByteOrderWhichIsWhatATypedArrayReads() {
     let shape = shape()
     let frames = buffer(shape)
-    frames.submit(frame(shape, 1), timestampMs: 10, processingMs: 2, buffered: true)
+    frames.submit(frame(shape, 1), shape: shape, timestampMs: 10, processingMs: 2, buffered: true)
 
     // Every Apple target is little-endian, and `storeBytes` writes native order.
     let raw = frames.drain()
@@ -100,7 +100,7 @@ final class FrameRingBufferTests: XCTestCase {
   func testTheHeaderDescribesTheLayout() {
     let shape = shape(angles: ["leftKnee", "rightKnee"])
     let frames = buffer(shape)
-    frames.submit(frame(shape, 0), timestampMs: 1, processingMs: 0.5, buffered: true)
+    frames.submit(frame(shape, 0), shape: shape, timestampMs: 1, processingMs: 0.5, buffered: true)
 
     let raw = frames.drain()
     XCTAssertEqual(header(raw, Wire.indexFrameCount), 1)
@@ -116,7 +116,7 @@ final class FrameRingBufferTests: XCTestCase {
     XCTAssertEqual(shape.floatsPerFrame, 33 * 4 * 2 + Wire.scalarsPerFrame)
 
     let frames = buffer(shape)
-    frames.submit(frame(shape, 0), timestampMs: 1, processingMs: 0, buffered: true)
+    frames.submit(frame(shape, 0), shape: shape, timestampMs: 1, processingMs: 0, buffered: true)
 
     let raw = frames.drain()
     XCTAssertEqual(header(raw, Wire.indexFlags), Double(Wire.flagWorldLandmarks))
@@ -128,7 +128,7 @@ final class FrameRingBufferTests: XCTestCase {
     XCTAssertEqual(shape.floatsPerFrame, 2 * 4 + Wire.scalarsPerFrame)
 
     let frames = buffer(shape)
-    frames.submit(frame(shape, 100), timestampMs: 1, processingMs: 0, buffered: true)
+    frames.submit(frame(shape, 100), shape: shape, timestampMs: 1, processingMs: 0, buffered: true)
 
     let raw = frames.drain()
     XCTAssertEqual(header(raw, Wire.indexJointCount), 2)
@@ -140,7 +140,7 @@ final class FrameRingBufferTests: XCTestCase {
     XCTAssertEqual(shape.floatsPerFrame, 1 + Wire.scalarsPerFrame)
 
     let frames = buffer(shape)
-    frames.submit(frame(shape, 0), timestampMs: 1, processingMs: 0, buffered: true)
+    frames.submit(frame(shape, 0), shape: shape, timestampMs: 1, processingMs: 0, buffered: true)
 
     let raw = frames.drain()
     XCTAssertEqual(header(raw, Wire.indexJointCount), 0)
@@ -150,7 +150,7 @@ final class FrameRingBufferTests: XCTestCase {
   func testNoAnglesMeansTheFlagIsClearSoNoAnglesObjectIsBuilt() {
     let shape = shape()
     let frames = buffer(shape)
-    frames.submit(frame(shape, 0), timestampMs: 1, processingMs: 0, buffered: true)
+    frames.submit(frame(shape, 0), shape: shape, timestampMs: 1, processingMs: 0, buffered: true)
 
     let raw = frames.drain()
     XCTAssertEqual(header(raw, Wire.indexAngleCount), 0)
@@ -163,6 +163,7 @@ final class FrameRingBufferTests: XCTestCase {
     for index in 0..<3 {
       frames.submit(
         frame(shape, Float(index) * 1000),
+        shape: shape,
         timestampMs: 100 + Double(index),
         processingMs: Double(index),
         buffered: true
@@ -188,7 +189,8 @@ final class FrameRingBufferTests: XCTestCase {
     let frames = buffer(shape)
     let overflow = 5
     for index in 0..<(capacity + overflow) {
-      frames.submit(frame(shape, Float(index)), timestampMs: Double(index), processingMs: 0, buffered: true)
+      let values = frame(shape, Float(index))
+      frames.submit(values, shape: shape, timestampMs: Double(index), processingMs: 0, buffered: true)
     }
 
     let raw = frames.drain()
@@ -203,7 +205,7 @@ final class FrameRingBufferTests: XCTestCase {
     let shape = shape()
     let frames = buffer(shape)
     for index in 0..<(capacity + 3) {
-      frames.submit(frame(shape, 0), timestampMs: Double(index), processingMs: 0, buffered: true)
+      frames.submit(frame(shape, 0), shape: shape, timestampMs: Double(index), processingMs: 0, buffered: true)
     }
     _ = frames.drain()
 
@@ -215,7 +217,7 @@ final class FrameRingBufferTests: XCTestCase {
   func testAnUnbufferedFrameIsStillTheLatestOne() {
     let shape = shape()
     let frames = buffer(shape)
-    frames.submit(frame(shape, 7), timestampMs: 42, processingMs: 1, buffered: false)
+    frames.submit(frame(shape, 7), shape: shape, timestampMs: 42, processingMs: 1, buffered: false)
 
     XCTAssertEqual(header(frames.drain(), Wire.indexFrameCount), 0)
 
@@ -231,7 +233,7 @@ final class FrameRingBufferTests: XCTestCase {
     let frames = buffer(shape)
     XCTAssertEqual(header(frames.snapshot(), Wire.indexFrameCount), 0)
 
-    frames.submit(frame(shape, 1), timestampMs: 1, processingMs: 0, buffered: false)
+    frames.submit(frame(shape, 1), shape: shape, timestampMs: 1, processingMs: 0, buffered: false)
     XCTAssertEqual(header(frames.snapshot(), Wire.indexFrameCount), 1)
 
     frames.clearLatest()
@@ -241,7 +243,7 @@ final class FrameRingBufferTests: XCTestCase {
   func testATicketRedeemsOnceAndAnUnknownOneIsEmpty() {
     let shape = shape()
     let frames = buffer(shape)
-    let ticket = frames.mintSnapshot(frame(shape, 3), timestampMs: 9, processingMs: 1)
+    let ticket = frames.mintSnapshot(frame(shape, 3), shape: shape, timestampMs: 9, processingMs: 1)
     XCTAssertNotEqual(ticket, 0)
 
     let claimed = frames.takeSnapshot(ticket)
@@ -255,7 +257,7 @@ final class FrameRingBufferTests: XCTestCase {
   func testALayoutChangeDropsFramesThatCannotBeEncodedUnderTheNewStride() {
     let first = shape()
     let frames = buffer(first)
-    frames.submit(frame(first, 1), timestampMs: 1, processingMs: 0, buffered: true)
+    frames.submit(frame(first, 1), shape: first, timestampMs: 1, processingMs: 0, buffered: true)
 
     let second = shape(angles: ["leftKnee"])
     frames.setLayout(second)
@@ -266,12 +268,40 @@ final class FrameRingBufferTests: XCTestCase {
   }
 
   func testAnEquivalentLayoutKeepsTheFramesAlreadyBuffered() {
-    let frames = buffer(shape(angles: ["leftKnee"]))
-    frames.submit(frame(shape(angles: ["leftKnee"]), 1), timestampMs: 1, processingMs: 0, buffered: true)
+    let first = shape(angles: ["leftKnee"])
+    let frames = buffer(first)
+    frames.submit(frame(first, 1), shape: first, timestampMs: 1, processingMs: 0, buffered: true)
 
     frames.setLayout(shape(angles: ["leftKnee"]))
 
     XCTAssertEqual(header(frames.drain(), Wire.indexFrameCount), 1)
+  }
+
+  func testAFrameEncodedForTheOldLayoutIsDroppedNotRelabelled() {
+    let knee = shape(joints: [Skeleton.leftKnee])
+    // The same length as the new one, and longer than it.
+    for old in [shape(joints: [Skeleton.leftHip]), shape()] {
+      let frames = buffer(old)
+      frames.setLayout(knee)
+
+      frames.submit(frame(old, 1), shape: old, timestampMs: 1, processingMs: 0, buffered: true)
+      XCTAssertEqual(header(frames.drain(), Wire.indexFrameCount), 0)
+      XCTAssertEqual(header(frames.snapshot(), Wire.indexFrameCount), 0)
+      XCTAssertEqual(frames.mintSnapshot(frame(old, 1), shape: old, timestampMs: 1, processingMs: 0), 0)
+    }
+  }
+
+  func testNearlyFullAsksForAFlushBeforeAnythingIsDropped() {
+    let shape = shape()
+    let frames = buffer(shape)
+    for index in 1...(capacity * 3 / 4) {
+      XCTAssertFalse(frames.nearlyFull, "after \(index - 1) frames")
+      frames.submit(frame(shape, 0), shape: shape, timestampMs: Double(index), processingMs: 0, buffered: true)
+    }
+    XCTAssertTrue(frames.nearlyFull)
+
+    XCTAssertEqual(header(frames.drain(), Wire.indexDroppedCount), 0)
+    XCTAssertFalse(frames.nearlyFull)
   }
 
   func testEveryAngleJointHasATripleSoNoAngleIsSilentlyEncodedAsZero() {

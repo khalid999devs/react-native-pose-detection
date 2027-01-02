@@ -256,7 +256,7 @@ class PoseCameraView(
 
     private var previousBox: PoseBox? = null
 
-    /** Also cleared on main by a camera switch; at zero, no velocity is measured. */
+    /** Capture time. Also cleared on main by a camera start or switch; at zero, no velocity is measured. */
     @Volatile
     private var previousFrameMs = 0.0
 
@@ -322,6 +322,16 @@ class PoseCameraView(
     private var started = false
     private var readySent = false
 
+    /** [pauseCamera] holds until [resumeCamera], a change of `active`, or the view leaving and returning. */
+    private var pausedByRef = false
+    private var backgrounded = false
+
+    /** What the camera could not start with, or null. Only a different request is tried again. */
+    private var failedRequest: CameraRequest? = null
+
+    /** The last landmarker build failed and was reported. */
+    private var buildFailed = false
+
     init {
         val container =
             FrameLayout(context).apply {
@@ -367,6 +377,7 @@ class PoseCameraView(
     }
 
     fun setActive(value: Boolean) {
+        if (value != propActive) pausedByRef = false
         propActive = value
     }
 
@@ -467,12 +478,23 @@ class PoseCameraView(
             return
         }
 
+        // Attaching runs this again. Before it there is no display to read the rotation from, and a
+        // covered screen has no use for the camera.
+        if (!isAttachedToWindow) return
+
+        if (pausedByRef) {
+            if (pinnedFacing) camera.setPendingFacing(resolveFacing())
+            return
+        }
+
         if (!started) {
             startSession()
             return
         }
 
-        if (geometryChanged) {
+        // Not on every change, or a parent that renders often would repeat a fatal error.
+        val retry = failedRequest != null && failedRequest != cameraRequest()
+        if (geometryChanged || retry) {
             restartSession()
             return
         }
@@ -498,12 +520,15 @@ class PoseCameraView(
         if (!overlayEnabled) overlayView.clearPose()
     }
 
+    /** For 'auto' the lens in use, which a restart must not undo; the front one until one has bound. */
     private fun resolveFacing(): Facing =
         when (propFacing) {
             "back" -> Facing.BACK
             "front" -> Facing.FRONT
-            else -> Facing.FRONT
+            else -> camera.facing
         }
+
+    private fun cameraRequest() = CameraRequest(propFacing, propProfile, propPreview, propAnalysis)
 
     private fun startSession() {
         if (started) return
@@ -538,6 +563,7 @@ class PoseCameraView(
         applyPerformance(reason = null)
 
         started = true
+        failedRequest = null
         // The landmarker builds as the camera opens, not after: on a low-end phone it takes longer.
         applyDetectionState()
         camera.setAnalyzer(analyzer)
@@ -545,12 +571,24 @@ class PoseCameraView(
             owner = owner,
             facing = resolveFacing(),
             onBound = {
+                failedRequest = null
+                // Another lens may stamp its frames from another clock.
+                previousFrameMs = 0.0
                 syncOverlayMirroring()
-                applyDetectionState()
+                // One that failed while the camera opened would fail again and be reported twice.
+                if (!buildFailed) applyDetectionState()
                 emitReadyOnce()
             },
-            onFailed = ::emitError,
+            onFailed = ::onCameraFailed,
         )
+    }
+
+    private fun onCameraFailed(
+        code: ErrorCode,
+        error: Throwable?,
+    ) {
+        failedRequest = cameraRequest()
+        emitError(code, error)
     }
 
     private fun stopSession() {
@@ -559,7 +597,6 @@ class PoseCameraView(
         camera.pause()
         parkDetector(PARKED_RELEASE_MS)
         releaseConverter()
-        overlayView.clearPose()
         completeSwitch()
         started = false
         readySent = false
@@ -573,11 +610,13 @@ class PoseCameraView(
     private fun applyDetectionState() {
         if (!propDetection) {
             parkDetector(PARKED_RELEASE_MS)
-            overlayView.clearPose()
             // The camera came up even with detection off, and no build may be left to say so.
             emitReadyOnce()
             return
         }
+
+        // resume() or the foreground runs this again; until then the landmarker stays parked.
+        if (pausedByRef || backgrounded) return
 
         // Delegate, maxPoses and minConfidence are baked in at construction: a change rebuilds.
         val request = delegateRequest()
@@ -595,17 +634,26 @@ class PoseCameraView(
 
     private fun parkDetector(delayMs: Long) {
         feeding = false
-        // Frames stopping ends a hold, or a minDurationMs hold would count the paused time, and
-        // leaves snapshot() no current frame.
-        triggers.onPoseLost()
-        frames.clearLatest()
+        dropCurrentPose()
         mainHandler.removeCallbacks(releaseParked)
         if (detector == null && !detectorPending) return
         mainHandler.postDelayed(releaseParked, delayMs)
     }
 
+    /** Frames stopped: nothing drawn, held or readable may outlive them. Safe on both threads. */
+    private fun dropCurrentPose() {
+        // Or a minDurationMs hold would count the time without frames.
+        triggers.onPoseLost()
+        frames.clearLatest()
+        overlayView.clearPose()
+        // Or the end of a recording would arrive at the start of the next one.
+        flushOwedBatch(atOnce = true)
+    }
+
     private fun resumeFeeding() {
         mainHandler.removeCallbacks(releaseParked)
+        // The time away was no search, so it does not count towards the idle rate.
+        if (!feeding) lastPoseMs = SystemClock.elapsedRealtime()
         feeding = true
     }
 
@@ -625,6 +673,7 @@ class PoseCameraView(
         val spec = BuildSpec(model, request, propMaxPoses, resolvedMinConfidence(), detectorGeneration)
         val plan = StartPlan.delegates(request, calibrator.gpuVerdict)
         detectorPending = true
+        buildFailed = false
         detectorRequest = request
         detectorMaxPoses = spec.maxPoses
         detectorMinConfidence = spec.minConfidence
@@ -850,7 +899,7 @@ class PoseCameraView(
         val next = resolveGeometry()
         if (next == geometry) return
         adopt(next)
-        if (started) restartSession()
+        if (started && !pausedByRef) restartSession()
     }
 
     private fun resolveGeometry(): CameraGeometry =
@@ -869,6 +918,7 @@ class PoseCameraView(
     ) {
         if (generation != detectorGeneration) return
         detectorPending = false
+        buildFailed = true
         // Else getState would report a delegate nothing runs on.
         resolvedDelegate = null
         emitError(
@@ -920,6 +970,9 @@ class PoseCameraView(
 
     // region frame path
 
+    private val detecting: Boolean
+        get() = feeding && !rate.detectionPaused
+
     private val analyzer =
         ImageAnalysis.Analyzer { proxy ->
             // One missed close stalls the analyzer forever, so it is the only thing in the finally.
@@ -958,7 +1011,15 @@ class PoseCameraView(
                         return@Analyzer
                     }
                 val processingMs = (System.nanoTime() - started) / NANOS_PER_MILLI
-                onLandmarks(result, bitmap.width, bitmap.height, processingMs)
+                // Stopped while this frame ran: it may not draw, fire or answer snapshot().
+                if (!detecting) {
+                    visibilityClock.reset()
+                    return@Analyzer
+                }
+                val capturedMs = proxy.imageInfo.timestamp / NANOS_PER_MILLI
+                onLandmarks(result, bitmap.width, bitmap.height, processingMs, capturedMs)
+                // Again: a stop that landed during onLandmarks had already cleared.
+                if (!detecting) dropCurrentPose()
             } catch (error: Throwable) {
                 PoseLog.warn(LogCategory.DETECTOR) { "frame dropped: ${error.message}" }
             } finally {
@@ -1056,6 +1117,7 @@ class PoseCameraView(
         imageWidth: Int,
         imageHeight: Int,
         processingMs: Double,
+        capturedMs: Double,
     ) {
         countResult(SystemClock.elapsedRealtime())
         if (result.timestampMs() < staleBefore.get()) {
@@ -1118,15 +1180,17 @@ class PoseCameraView(
             PoseLog.debug(LogCategory.ENGINE) { "the primary pose is somebody else now, starting its motion over" }
             resetVelocity()
             smoothing.reset()
+            // Or two people would share one minDurationMs hold.
+            triggers.onPoseLost()
         }
         previousBox = box
 
-        // No velocity across a gap (a switch, a pause, the background); see Continuity.
-        val elapsedMs = nowMs.toDouble() - previousFrameMs
+        // No velocity across a gap (a switch, a pause, the background); see Continuity. By capture
+        // time: arrival times carry the change in inference time.
         val expectedFps = (idleFps ?: rate.fps).toDouble()
-        val comparable =
-            previousFrameMs > 0.0 && elapsedMs > 0.0 && elapsedMs <= Continuity.maxGapMs(expectedFps)
-        val elapsedSeconds = if (comparable) (elapsedMs / MILLIS_PER_SECOND).toFloat() else Float.NaN
+        val maxGapMs = Continuity.maxGapMs(expectedFps, processingMs)
+        val elapsedSeconds = Continuity.elapsedSeconds(previousFrameMs, capturedMs, maxGapMs)
+        val comparable = !elapsedSeconds.isNaN()
 
         // The landmarks are upright already, so the size is turned to match.
         val rotation = frameRotationDegrees
@@ -1152,6 +1216,7 @@ class PoseCameraView(
             frameWidth,
             frameHeight,
             nowMs,
+            capturedMs,
             comparable,
             elapsedSeconds,
             processingMs,
@@ -1217,6 +1282,7 @@ class PoseCameraView(
         frameWidth: Int,
         frameHeight: Int,
         nowMs: Long,
+        capturedMs: Double,
         comparable: Boolean,
         elapsedSeconds: Float,
         processingMs: Double,
@@ -1282,7 +1348,7 @@ class PoseCameraView(
             nowMs = nowMs,
             timestampMs = timestampMs,
             processingMs = processingMs,
-            scratch = scratch,
+            layout = layout,
             comX = comX,
             comY = comY,
             velocityX = velocityX,
@@ -1303,9 +1369,9 @@ class PoseCameraView(
 
         previousComX = comX
         previousComY = comY
-        previousFrameMs = timestampMs
+        previousFrameMs = capturedMs
 
-        deliver(scratch, timestampMs, processingMs)
+        deliver(layout, timestampMs, processingMs)
     }
 
     /** Before [deliver]: a `snapshot: true` trigger claims the frame it fired on. */
@@ -1314,7 +1380,7 @@ class PoseCameraView(
         nowMs: Long,
         timestampMs: Double,
         processingMs: Double,
-        scratch: FloatArray,
+        layout: FrameShape,
         comX: Float,
         comY: Float,
         velocityX: Float,
@@ -1342,7 +1408,11 @@ class PoseCameraView(
         for (index in firings.indices) {
             val firing = firings[index]
             val ticket =
-                if (firing.wantsSnapshot) frames.mintSnapshot(scratch, timestampMs, processingMs) else 0
+                if (firing.wantsSnapshot) {
+                    frames.mintSnapshot(layout.scratch, layout, timestampMs, processingMs)
+                } else {
+                    0
+                }
 
             val payload = HashMap<String, Any?>(TRIGGER_PAYLOAD_SLOTS)
             payload["id"] = firing.id
@@ -1365,18 +1435,19 @@ class PoseCameraView(
         calibrator.persist()
     }
 
-    /** [deliver] sees only frames with a pose; this flushes a batch on time once nobody is left. */
-    private fun flushOwedBatch() {
+    /** [deliver] sees only frames with a pose; this flushes a batch once nobody, or no frame, is left. */
+    private fun flushOwedBatch(atOnce: Boolean = false) {
         if (propMode != DataMode.BATCHED) return
         val now = SystemClock.elapsedRealtime()
-        if (now - lastEmitMs.get() < propFlushMs || !frames.hasBuffered()) return
+        val due = atOnce || now - lastEmitMs.get() >= propFlushMs
+        if (!due || !frames.hasBuffered()) return
         lastEmitMs.set(now)
         if (tickPending.compareAndSet(false, true)) mainHandler.post(emitFramesTick)
     }
 
     /** Records the latest frame in every mode: `snapshotFrame()` answers at `mode: 'off'`. */
     private fun deliver(
-        scratch: FloatArray,
+        layout: FrameShape,
         timestampMs: Double,
         processingMs: Double,
     ) {
@@ -1388,13 +1459,13 @@ class PoseCameraView(
             when (mode) {
                 DataMode.OFF -> false
                 DataMode.LIVE -> true
-                DataMode.THROTTLED -> sinceEmit >= propThrottleMs
-                DataMode.BATCHED -> sinceEmit >= propFlushMs
+                DataMode.THROTTLED -> sinceEmit + PACING_JITTER_MS >= propThrottleMs
+                DataMode.BATCHED -> sinceEmit >= propFlushMs || frames.nearlyFull()
             }
 
         val buffered = mode == DataMode.LIVE || mode == DataMode.BATCHED || (mode == DataMode.THROTTLED && due)
 
-        frames.submit(scratch, timestampMs, processingMs, buffered)
+        frames.submit(layout.scratch, layout, timestampMs, processingMs, buffered)
 
         if (!due || mode == DataMode.OFF) return
         lastEmitMs.set(now)
@@ -1506,6 +1577,8 @@ class PoseCameraView(
                 postDelayed(switchTimeout, SWITCH_FRAME_TIMEOUT_MS)
             },
             onFailed = { code, error ->
+                // The old lens did not come back either, so no camera is running.
+                if (code == ErrorCode.CAMERA_UNAVAILABLE) failedRequest = cameraRequest()
                 emitError(code, error?.message ?: "The camera could not be switched.")
                 onFailed?.invoke(error?.message ?: code.name)
             },
@@ -1527,15 +1600,22 @@ class PoseCameraView(
     }
 
     fun pauseCamera() {
+        pausedByRef = true
         camera.setAnalyzer(null)
         camera.pause()
         parkDetector(PARKED_RELEASE_MS)
-        overlayView.clearPose()
     }
 
     fun resumeCamera() {
+        if (!propActive) return
+        pausedByRef = false
+        if (!started) {
+            // Off screen, the next attach starts it.
+            if (isAttachedToWindow) startSession()
+            return
+        }
         camera.setAnalyzer(analyzer)
-        camera.resume(::emitError)
+        camera.resume(::onCameraFailed)
         syncOverlayMirroring()
     }
 
@@ -1571,7 +1651,9 @@ class PoseCameraView(
         idleRates = Budgets.of(propProfile).idle
 
         val changed = next != rate
+        val stopping = next.detectionPaused && !rate.detectionPaused
         rate = next
+        if (stopping) dropCurrentPose()
         if (reason == null || !changed) return false
 
         post { emitPerformanceChange(reason) }
@@ -1641,7 +1723,8 @@ class PoseCameraView(
     // endregion
 
     private fun emitReadyOnce() {
-        if (readySent || !camera.isBound) return
+        // Not from the background: the landmarker onReady describes is built on the way back.
+        if (readySent || !camera.isBound || backgrounded) return
         // onReady reports the delegate in use, which a pending build has not settled yet.
         if (detectorPending) return
         readySent = true
@@ -1739,24 +1822,28 @@ class PoseCameraView(
         object : DefaultLifecycleObserver {
             override fun onStop(owner: LifecycleOwner) {
                 PoseLog.info(LogCategory.CAMERA) { "backgrounded, parking the detector" }
+                backgrounded = true
                 parkDetector(AWAY_RELEASE_MS)
                 releaseConverter()
-                overlayView.clearPose()
             }
 
             override fun onStart(owner: LifecycleOwner) {
-                if (!started || !propActive) return
+                backgrounded = false
+                if (!started || !propActive || pausedByRef) return
                 PoseLog.info(LogCategory.CAMERA) { "foregrounded, restoring detection" }
                 applyDetectionState()
+                emitReadyOnce()
             }
         }
 
     /** The process is next to be killed. The landmarker is the largest block we can give back. */
     fun onTrimMemory(level: Int) {
         if (level >= TRIM_MEMORY_COMPLETE_LEVEL) {
+            DetectorCache.clear()
+            // onLowMemory reaches a camera on screen too, and nothing would rebuild its landmarker.
+            if (feeding && camera.isBound) return
             PoseLog.warn(LogCategory.DETECTOR) { "trim level $level, releasing the landmarker" }
             releaseDetector()
-            DetectorCache.clear()
             releaseConverter()
             overlayView.clearPose()
         }
@@ -1765,6 +1852,7 @@ class PoseCameraView(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         context.applicationContext.registerComponentCallbacks(memoryCallbacks)
+        backgrounded = false
         observeLifecycle()
         displayManager?.registerDisplayListener(displayListener, null)
         // Claimed now, not on the first tick, or the module flushes this camera's first entries.
@@ -1773,6 +1861,8 @@ class PoseCameraView(
         mainHandler.postDelayed(logFlush, PoseLog.FLUSH_MS)
         mainHandler.removeCallbacks(heatSampler)
         heatSampler.run()
+        // A camera that left the screen starts again when it comes back, as it always has.
+        pausedByRef = false
         // A reattach restores what the props already say instead of waiting for one to change.
         onPropsUpdated()
     }
@@ -1849,7 +1939,9 @@ class PoseCameraView(
 
         /** Three GPU failures inside a second is a delegate that does not work on this device. */
         const val GPU_FAILURE_LIMIT = 3
-        const val GPU_FAILURE_WINDOW_MS = 1_000L
+
+        /** Long enough for three failures at one frame a second. */
+        const val GPU_FAILURE_WINDOW_MS = 4_000L
         val EMPTY_PAYLOAD = emptyMap<String, Any?>()
         val EMPTY_NAMES = emptyArray<String>()
         val EMPTY_INDICES = IntArray(0)
@@ -1861,6 +1953,13 @@ class PoseCameraView(
         const val PRIMING_WAIT_MS = 250L
     }
 }
+
+private data class CameraRequest(
+    val facing: String,
+    val profile: Profile,
+    val preview: String,
+    val analysis: String,
+)
 
 private class BuildSpec(
     val model: String,

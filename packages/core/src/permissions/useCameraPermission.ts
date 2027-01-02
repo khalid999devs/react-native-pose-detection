@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { AppState } from 'react-native';
 
 import { getCameraPermission, requestCameraPermission } from './permissions';
 import type { CameraPermission } from './permissions';
@@ -57,6 +58,8 @@ export function useCameraPermission(options?: { ask?: boolean }): UseCameraPermi
         .catch((cause: unknown) => {
           const failure = cause instanceof Error ? cause : new Error(String(cause));
           if (mounted.current) setError(failure);
+          // Code that reads only `granted` renders nothing here, with no sign of why.
+          if (__DEV__) console.warn(`react-native-pose-detection: ${failure.message}`);
           return UNDETERMINED;
         })
         .finally(() => {
@@ -75,6 +78,20 @@ export function useCameraPermission(options?: { ask?: boolean }): UseCameraPermi
   React.useEffect(() => {
     void run(ask ? requestCameraPermission : getCameraPermission);
   }, [ask, run]);
+
+  // A grant in Android's Settings neither restarts the app nor sends an event.
+  React.useEffect(() => {
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next !== 'active' || inFlight.current) return;
+      getCameraPermission().then(
+        (result) => {
+          if (mounted.current && !inFlight.current) setState(result);
+        },
+        () => undefined,
+      );
+    });
+    return () => subscription.remove();
+  }, []);
 
   return { ...state, pending, request, ...(error ? { error } : {}) };
 }

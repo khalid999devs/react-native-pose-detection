@@ -7,9 +7,25 @@ internal object Continuity {
     /** Two and a half intervals: one late frame still continues, two missed ones do not. */
     const val GAP_INTERVALS = 2.5
 
-    fun maxGapMs(fps: Double): Double {
-        if (!fps.isFinite() || fps <= 0.0) return MINIMUM_GAP_MS
-        return maxOf(MINIMUM_GAP_MS, GAP_INTERVALS * MILLIS_PER_SECOND / fps)
+    /** The rate has a floor the model can miss, so a frame's own cost sets the interval too. */
+    fun maxGapMs(
+        fps: Double,
+        processingMs: Double = 0.0,
+    ): Double {
+        val costMs = maxOf(MINIMUM_GAP_MS, GAP_INTERVALS * processingMs)
+        if (!fps.isFinite() || fps <= 0.0) return costMs
+        return maxOf(costMs, GAP_INTERVALS * MILLIS_PER_SECOND / fps)
+    }
+
+    /** Exposure to exposure, in seconds. NaN when there is no earlier frame, or a gap, to measure from. */
+    fun elapsedSeconds(
+        previousMs: Double,
+        capturedMs: Double,
+        maxGapMs: Double,
+    ): Float {
+        val elapsedMs = capturedMs - previousMs
+        val comparable = previousMs > 0.0 && elapsedMs > 0.0 && elapsedMs <= maxGapMs
+        return if (comparable) (elapsedMs / MILLIS_PER_SECOND).toFloat() else Float.NaN
     }
 
     private const val MILLIS_PER_SECOND = 1_000.0

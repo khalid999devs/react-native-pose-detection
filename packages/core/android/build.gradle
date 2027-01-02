@@ -10,7 +10,7 @@ android {
   namespace 'com.posedetection'
 
   defaultConfig {
-    // CameraX needs 21, MediaPipe Tasks needs 24.
+    // CameraX needs 21, MediaPipe Tasks needs 24. Detection needs 28, see requireSupportedAndroid.
     minSdk 24
     versionCode 1
     versionName '0.0.0'

@@ -17,6 +17,14 @@ extension CameraSource {
     }
   }
 
+  /// An older iPad's front lens stops at 720p: the same shape, so the analysis size still fits.
+  static func preset(for size: CaptureSize, on device: AVCaptureDevice) -> AVCaptureSession.Preset {
+    let wanted = preset(for: size)
+    guard !device.supportsSessionPreset(wanted) else { return wanted }
+    PoseLog.info(.camera, "this lens has no \(size.width)x\(size.height) preview, using 1280x720")
+    return .hd1280x720
+  }
+
   /// Scaled from the preview, not a second capture: same aspect, and never larger than the preview.
   static func analysisSize(for preset: String, preview: CaptureSize) -> CaptureSize {
     let requested: Int

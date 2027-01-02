@@ -34,5 +34,7 @@ Pod::Spec.new do |s|
   # application target, which is what keeps one copy in the bundle no matter how many
   # pods depend on this one. See guides/installation.md.
   s.source_files = '**/*.{h,m,mm,swift}'
+  # Apple wants it from the code that calls UserDefaults, not from the app around it.
+  s.resource_bundles = { 'ReactNativePoseDetection_privacy' => ['PrivacyInfo.xcprivacy'] }
   s.exclude_files = 'Package.swift', 'Tests/**/*'
 end

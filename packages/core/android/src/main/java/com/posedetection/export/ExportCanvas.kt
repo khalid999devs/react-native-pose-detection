@@ -11,6 +11,8 @@ internal object ExportCanvas {
     /** A phone screen is around this many dp across, the size the overlay defaults look right at. */
     private const val REFERENCE_EDGE = 400f
 
+    private const val FIT_STEP = 16
+
     /** Even on both axes: some encoders reject an odd size, and others round it, shifting every pixel. */
     fun size(
         displayWidth: Int,
@@ -23,6 +25,19 @@ internal object ExportCanvas {
         // Only ever down: upscaling costs encode time and adds no detail.
         val scale = if (maxSize > 0) min(1f, maxSize / longEdge) else 1f
         return intArrayOf(even(displayWidth * scale), even(displayHeight * scale))
+    }
+
+    /** The largest [canvas] the encoder [takes], never above the one given, which stays if none fits. */
+    fun fit(
+        canvas: IntArray,
+        takes: (Int, Int) -> Boolean,
+    ): IntArray {
+        if (takes(canvas[0], canvas[1])) return canvas
+        val longEdge = max(canvas[0], canvas[1])
+        return (longEdge - longEdge % FIT_STEP downTo FIT_STEP step FIT_STEP)
+            .asSequence()
+            .map { size(canvas[0], canvas[1], it) }
+            .firstOrNull { takes(it[0], it[1]) } ?: canvas
     }
 
     /** Overlay widths are in dp; scaled by the short edge, a line weighs what it does live, either way up. */

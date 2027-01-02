@@ -7,7 +7,7 @@ final class VisibilityClock {
   static let mediaPipeWeight: Float = 0.1
   /// The frame interval that weight is matched at: the 30 fps the camera is pinned to.
   static let referenceMs = 1_000.0 / 30.0
-  /// A handover across a longer gap starts over: what was visible then says nothing about now.
+  /// A handover across a longer gap starts over.
   static let handoverMaxGapMs = 1_000.0
   /// Float error on an exact inversion is around 1e-6; this is far past it and far inside [0, 1].
   private static let tolerance: Float = 0.01
@@ -31,11 +31,13 @@ final class VisibilityClock {
 
   func apply(to landmarks: inout [Float], timestampMs: Double) {
     let elapsed = timestampMs - lastMs
-    let first = lastMs.isNaN || !(elapsed > 0)
+    // After a long gap a new landmarker starts over: what was visible then says nothing about now.
+    let outlived = handingOver && elapsed > VisibilityClock.handoverMaxGapMs
+    let first = lastMs.isNaN || !(elapsed > 0) || outlived
     lastMs = timestampMs
     let weight = first ? 1 : VisibilityClock.weight(elapsedMs: elapsed)
 
-    let continuing = handingOver && !first && elapsed <= VisibilityClock.handoverMaxGapMs
+    let continuing = handingOver && !first
     handingOver = false
     if continuing {
       for joint in 0..<Skeleton.landmarkCount {

@@ -4,7 +4,10 @@ import UIKit
 extension PoseCameraView {
   func setFacing(_ value: String) { propFacing = value }
   func setDelegate(_ value: String) { propDelegate = value }
-  func setActive(_ value: Bool) { propActive = value }
+  func setActive(_ value: Bool) {
+    if value != propActive { pausedByRef = false }
+    propActive = value
+  }
 
   func setDetection(_ value: Bool) { propDetection = value }
   func setMaxPoses(_ value: Int) { propMaxPoses = min(max(value, 1), 5) }
@@ -86,11 +89,19 @@ extension PoseCameraView {
       stopSession()
       return
     }
+    if pausedByRef {
+      // Stopped for good, so that `resume()` starts it again at the new size.
+      if geometryChanged { stopSession() }
+      if pinnedFacing { camera.setPendingFacing(resolveFacing()) }
+      return
+    }
     if !started {
       startSession()
       return
     }
-    if geometryChanged {
+    // Not on every change, or a parent that renders often would repeat a fatal error.
+    let retry = failedRequest != nil && failedRequest != cameraRequest()
+    if geometryChanged || retry {
       restartSession()
       return
     }
@@ -116,8 +127,17 @@ extension PoseCameraView {
     if !overlayEnabled { overlayView.clearPose() }
   }
 
+  func cameraRequest() -> CameraRequest {
+    return CameraRequest(facing: propFacing, profile: propProfile, preview: propPreview, analysis: propAnalysis)
+  }
+
   func resolveFacing() -> Facing {
-    return propFacing == "back" ? .back : .front
+    switch propFacing {
+    case "front": return .front
+    case "back": return .back
+    // The lens in use, which a restart must not undo; the front one until a camera has bound.
+    default: return camera.facing
+    }
   }
 
   /// Adopted only when it differs: adopting clears frames still waiting to be flushed.
@@ -146,7 +166,9 @@ extension PoseCameraView {
     idleRates.value = Budgets.of(propProfile).idle
 
     let changed = next != rate.value
+    let stopping = next.detectionPaused && !rate.value.detectionPaused
     rate.value = next
+    if stopping { dropCurrentPose() }
     guard let reason = reason, changed else { return false }
     emitPerformanceChange(reason: reason)
     return true

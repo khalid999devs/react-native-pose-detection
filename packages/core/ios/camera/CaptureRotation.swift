@@ -7,25 +7,8 @@ enum CaptureRotation {
     return AVCaptureVideoOrientation(rawValue: interface.rawValue) ?? .portrait
   }
 
-  /// Apple's mapping from the deprecated `videoOrientation` to `videoRotationAngle`.
-  static func angle(for orientation: AVCaptureVideoOrientation) -> CGFloat {
-    switch orientation {
-    case .portrait: return 90
-    case .portraitUpsideDown: return 270
-    case .landscapeRight: return 0
-    case .landscapeLeft: return 180
-    @unknown default: return 90
-    }
-  }
-
+  /// Not `videoRotationAngle`: it is relative to the sensor, and front sensors are mounted differently.
   static func apply(_ orientation: AVCaptureVideoOrientation, to connection: AVCaptureConnection) {
-    if #available(iOS 17.0, *) {
-      let angle = self.angle(for: orientation)
-      if connection.isVideoRotationAngleSupported(angle) {
-        connection.videoRotationAngle = angle
-      }
-      return
-    }
     if connection.isVideoOrientationSupported {
       connection.videoOrientation = orientation
     }

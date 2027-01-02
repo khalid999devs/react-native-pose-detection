@@ -1,6 +1,8 @@
-# Guides
+# React Native pose detection
 
-Everything you need to use `react-native-pose-detection` in your app.
+`react-native-pose-detection` finds 33 body landmarks in the camera, a photo or a video, on iOS and
+Android, in Expo and bare React Native apps. It draws the skeleton, measures joint angles and counts
+reps in native code, with MediaPipe.
 
 Building *on* the library? You're in the right place.
 Working *on* the library? See [docs/](../docs/README.md).
@@ -21,8 +23,10 @@ Working *on* the library? See [docs/](../docs/README.md).
 | --- | --- |
 | [Photos and video files](./files.md) | Landmarks from a file, and painted copies of one |
 | [What you can build](./recipes.md) | Trigger syntax, feasibility, honest limits |
+| [Compared with other libraries](./comparison.md) | When to choose this one, when not to, common mistakes |
 | [Performance](./performance.md) | Profiles, the governor, thermal ladder, app size |
 | [Troubleshooting](./troubleshooting.md) | When something doesn't work, and the log channel |
+| [Updating](./updating.md) | The steps, what a working app may notice, and how to go back |
 
 ## API reference
 
@@ -37,6 +41,12 @@ Working *on* the library? See [docs/](../docs/README.md).
 | [Camera permission](./reference/permissions.md) | `useCameraPermission`, and why blocked is not denied |
 | [Config plugin](./reference/config-plugin.md) | `app.json` options |
 | [CLI](./reference/cli.md) | `fetch-model`, `doctor`, `clear-cache` |
+
+## For coding assistants
+
+Every page here is also plain Markdown: add `.md` to its address. The list of them is at
+`https://khalid999devs.github.io/react-native-pose-detection/llms.txt`. The npm package carries a
+short skill, see [installation](./installation.md#working-with-a-coding-assistant).
 
 ## Getting the best performance
 

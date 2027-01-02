@@ -2,6 +2,9 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreBinaries": ["swiftlint", "ktlint", "lychee", "swift"],
   "workspaces": {
+    ".": {
+      "ignore": ["guides/.vitepress/theme/**"]
+    },
     "packages/core": {
       "entry": ["plugin/src/index.ts", "plugin/src/cli.ts"]
     },

@@ -5,6 +5,7 @@ import type { DecodeOptions } from './frames/decodeFrames';
 import { getNativeModule, getNativeView } from './native';
 import type { NativePoseCameraView, NativeTriggerEvent } from './native';
 import { callView } from './native/viewCalls';
+import { toNativeOverlay } from './native/overlay';
 import type { AngleJointName, JointName } from './types/joints';
 import { ANGLE_JOINT_NAMES } from './types/joints';
 import type { CameraState, LimitedBy, ProfileState } from './types/camera';
@@ -19,6 +20,8 @@ import {
   assertValidDataConfig,
   assertValidLogLevel,
   assertValidTriggers,
+  toWhole,
+  unknownNames,
 } from './validation';
 import { resolveAngleJoints } from './frames/wire';
 
@@ -65,6 +68,7 @@ export const PoseCamera = React.forwardRef<PoseCameraRef, PoseCameraProps>(
     const [streamId] = React.useState(() => nextStreamId++);
 
     const { triggers, data, overlay, active, detection } = props;
+    const maxPoses = toWhole(props.maxPoses);
 
     // During render, so a bad config fails at the call site. The validator's depth limit is also
     // what keeps the walk below finite on a cyclic config.
@@ -119,26 +123,62 @@ export const PoseCamera = React.forwardRef<PoseCameraRef, PoseCameraProps>(
       };
     }, [active, detection]);
 
+    const mode = data?.mode;
     React.useEffect(() => {
       if (!__DEV__) return;
       const { onPose, onPoseBatch } = callbacks.current;
-      const mode = data?.mode ?? 'off';
+      if (mode === undefined && (onPose || onPoseBatch)) {
+        console.warn(
+          'react-native-pose-detection: data.mode is not set, so no frames reach JavaScript. Add ' +
+            "data={{ mode: 'throttled' }} for onPose, or 'batched' for onPoseBatch.",
+        );
+      }
       if (mode === 'batched' && onPose && !onPoseBatch) {
         console.warn(
           "react-native-pose-detection: data.mode is 'batched', which delivers onPoseBatch. " +
             'onPose will not fire.',
         );
       }
-      if (mode !== 'batched' && mode !== 'off' && onPoseBatch && !onPose) {
+      if ((mode === 'live' || mode === 'throttled') && onPoseBatch && !onPose) {
         console.warn(
           `react-native-pose-detection: data.mode is '${mode}', which delivers onPose. ` +
             'onPoseBatch will not fire.',
         );
       }
-    }, [data]);
+    }, [mode]);
 
-    const reportDecodeError = React.useCallback((message: string) => {
-      callbacks.current.onError?.({ code: 'DETECTION_FAILED', message, fatal: false });
+    // Joined, so a parent that renders often does not repeat it.
+    const typos = __DEV__ ? unknownNames(props).join('\n') : '';
+    React.useEffect(() => {
+      if (typos) console.warn(`react-native-pose-detection: ${typos}`);
+    }, [typos]);
+
+    const reportError = React.useCallback((event: ErrorEvent) => {
+      const { onError } = callbacks.current;
+      if (onError) {
+        onError(event);
+      } else if (__DEV__) {
+        // Nobody listens, and a missing model would be a black view and nothing else.
+        const log = event.fatal ? console.error : console.warn;
+        log(`react-native-pose-detection: ${event.code}: ${event.message}`);
+      }
+    }, []);
+
+    const reportDecodeError = React.useCallback(
+      (message: string) => reportError({ code: 'DETECTION_FAILED', message, fatal: false }),
+      [reportError],
+    );
+
+    // The app's own error: printed with its stack, and it must not cost the frames after it.
+    const runCallback = React.useCallback((name: string, call: () => void) => {
+      try {
+        call();
+      } catch (cause) {
+        if (__DEV__) console.error(cause);
+        const detail = cause instanceof Error ? cause.message : String(cause);
+        const message = `${name} threw: ${detail}`;
+        callbacks.current.onError?.({ code: 'DETECTION_FAILED', message, fatal: false });
+      }
     }, []);
 
     const mounted = React.useRef(true);
@@ -161,20 +201,22 @@ export const PoseCamera = React.forwardRef<PoseCameraRef, PoseCameraProps>(
           reportDecodeError(error);
           return;
         }
-        if (droppedCount > 0) callbacks.current.onFramesDropped?.(droppedCount);
+        if (droppedCount > 0) {
+          runCallback('onFramesDropped', () => callbacks.current.onFramesDropped?.(droppedCount));
+        }
         if (frames.length === 0) return;
 
         const { data: config, onPose, onPoseBatch } = callbacks.current;
         if (config?.mode === 'batched') {
-          onPoseBatch?.(frames);
+          runCallback('onPoseBatch', () => onPoseBatch?.(frames));
         } else if (onPose) {
           // A drain can carry more than one when the JavaScript thread was busy.
-          for (const frame of frames) onPose(frame);
+          for (const frame of frames) runCallback('onPose', () => onPose(frame));
         }
       } catch (cause) {
         reportDecodeError(cause instanceof Error ? cause.message : 'draining frames failed');
       }
-    }, [reportDecodeError, streamId]);
+    }, [reportDecodeError, runCallback, streamId]);
 
     const handleTrigger = React.useCallback(
       (event: NativeEvent<NativeTriggerEvent>) => {
@@ -206,6 +248,12 @@ export const PoseCamera = React.forwardRef<PoseCameraRef, PoseCameraProps>(
           await view((native) => native.switchCamera());
         },
         setFacing: async (facing) => {
+          if (__DEV__ && facing !== 'front' && facing !== 'back') {
+            console.warn(
+              `react-native-pose-detection: setFacing('${String(facing)}') opens the front camera. ` +
+                "It takes 'front' or 'back'.",
+            );
+          }
           await view((native) => native.setFacing(facing));
         },
         pause: async () => {
@@ -214,7 +262,7 @@ export const PoseCamera = React.forwardRef<PoseCameraRef, PoseCameraProps>(
         },
         resume: async () => {
           await view((native) => native.resume());
-          state.current = { ...state.current, active: true };
+          state.current = { ...state.current, active: callbacks.current.active !== false };
         },
         startDetection: async () => {
           await view((native) => native.startDetection());
@@ -269,13 +317,16 @@ export const PoseCamera = React.forwardRef<PoseCameraRef, PoseCameraProps>(
       callbacks.current.onReady?.(ready);
     }, []);
 
-    const handleError = React.useCallback((event: NativeEvent<ErrorEvent>) => {
-      const { code, fatal } = event.nativeEvent;
-      // Fatal to detection only: the preview keeps running.
-      if (fatal && code !== 'DETECTOR_INIT_FAILED')
-        state.current = { ...state.current, active: false };
-      callbacks.current.onError?.(event.nativeEvent);
-    }, []);
+    const handleError = React.useCallback(
+      (event: NativeEvent<ErrorEvent>) => {
+        const { code, fatal } = event.nativeEvent;
+        // Fatal to detection only: the preview keeps running.
+        if (fatal && code !== 'DETECTOR_INIT_FAILED')
+          state.current = { ...state.current, active: false };
+        reportError(event.nativeEvent);
+      },
+      [reportError],
+    );
 
     const handleCameraChange = React.useCallback((event: NativeEvent<CameraChangeEvent>) => {
       state.current = { ...state.current, facing: event.nativeEvent.facing };
@@ -292,6 +343,8 @@ export const PoseCamera = React.forwardRef<PoseCameraRef, PoseCameraProps>(
       };
       callbacks.current.onPerformanceChange?.(performance);
     }, []);
+
+    const nativeOverlay = React.useMemo(() => toNativeOverlay(overlay), [overlay]);
 
     const logs = props.onLog !== undefined;
     React.useEffect(() => (logs ? holdLogStream() : undefined), [logs]);
@@ -312,17 +365,17 @@ export const PoseCamera = React.forwardRef<PoseCameraRef, PoseCameraProps>(
         delegate={props.delegate}
         // Native takes an integer: 'auto' would fail to convert and keep the last explicit rate.
         // Absent is what native reads as `auto`.
-        targetFps={props.targetFps === 'auto' ? undefined : props.targetFps}
+        targetFps={props.targetFps === 'auto' ? undefined : toWhole(props.targetFps)}
         streamId={streamId}
         resolution={props.resolution}
         analysisResolution={props.analysisResolution}
         thermalPolicy={props.thermalPolicy}
-        maxPoses={props.maxPoses}
+        maxPoses={maxPoses}
         minConfidence={props.minConfidence}
-        smoothing={resolveSmoothing(props.smoothing, props.maxPoses)}
+        smoothing={resolveSmoothing(props.smoothing, maxPoses)}
         active={active}
         detection={detection}
-        overlay={overlay}
+        overlay={nativeOverlay}
         data={data}
         triggers={triggers}
         logLevel={props.logLevel}

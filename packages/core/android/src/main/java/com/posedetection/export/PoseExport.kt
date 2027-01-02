@@ -5,9 +5,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.RectF
-import android.net.Uri
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarkerResult
+import com.posedetection.CancelRegistry
 import com.posedetection.LogCategory
 import com.posedetection.PoseLog
 import com.posedetection.Skeleton
@@ -19,9 +19,7 @@ import com.posedetection.view.OverlayProjection
 import com.posedetection.view.OverlayRenderer
 import java.io.File
 import java.io.FileOutputStream
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
 
 /** Never slows the live camera: its own detector, one low-priority thread, one frame of pixels at a time. */
 internal object PoseExport {
@@ -39,15 +37,19 @@ internal object PoseExport {
             }
         }
 
-    private val cancelled = ConcurrentHashMap<Int, AtomicBoolean>()
+    private val running = CancelRegistry()
 
     /** Registers at enqueue, so a cancel that lands while the job waits in the queue is kept. */
     fun enqueue(taskId: Int) {
-        cancelled.putIfAbsent(taskId, AtomicBoolean(false))
+        running.enqueue(taskId)
     }
 
     fun cancel(taskId: Int) {
-        cancelled[taskId]?.set(true)
+        running.cancel(taskId)
+    }
+
+    fun cancelAll() {
+        running.cancelAll()
     }
 
     /** Content type first: a picker's `content://` URI usually has no extension. */
@@ -55,7 +57,7 @@ internal object PoseExport {
         context: Context,
         uri: String,
     ): Boolean {
-        val parsed = Uri.parse(uri)
+        val parsed = StaticDetection.sourceUri(uri)
         if (parsed.scheme == "content") {
             val type = runCatching { context.contentResolver.getType(parsed) }.getOrNull()
             if (type != null) return type.startsWith("video/")
@@ -71,13 +73,14 @@ internal object PoseExport {
         taskId: Int,
         onProgress: (Float) -> Unit,
     ): ExportSummary {
-        val flag = cancelled.getOrPut(taskId) { AtomicBoolean(false) }
+        val job = running.start(taskId)
+        val flag = job.cancelled
         try {
             // Cancelled while it waited in the queue.
             if (flag.get()) throw ExportCancelled()
 
             val sourceName =
-                (Uri.parse(uri).lastPathSegment ?: "pose")
+                (StaticDetection.sourceUri(uri).lastPathSegment ?: "pose")
                     .substringAfterLast('/')
                     .substringBeforeLast('.')
             val options = ExportOptions.parse(context, raw, sourceName)
@@ -92,7 +95,7 @@ internal object PoseExport {
                 exportImage(context, uri, options, onProgress)
             }
         } finally {
-            cancelled.remove(taskId)
+            running.end(job)
         }
     }
 

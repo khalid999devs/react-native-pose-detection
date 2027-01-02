@@ -37,6 +37,7 @@ let package = Package(
         "export/VideoExporter+Encode.swift",
         "PoseDetectionModule.swift",
         "Permissions.swift",
+        "PrivacyInfo.xcprivacy",
         "ReactNativePoseDetection.podspec"
       ],
       sources: [
@@ -51,7 +52,9 @@ let package = Package(
         "performance",
         "view/OverlayProjection.swift",
         "export/ExportCanvas.swift",
-        "detector/StaticOptions.swift"
+        "export/SampleClock.swift",
+        "detector/StaticOptions.swift",
+        "detector/FramesInFlight.swift"
       ]
     ),
     .testTarget(

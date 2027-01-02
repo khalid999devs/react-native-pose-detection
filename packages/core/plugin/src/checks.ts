@@ -115,6 +115,82 @@ export async function checkExpoMatchesReactNative(projectRoot: string): Promise<
       );
 }
 
+/** Whole-line comments, so a setting someone commented out is not read as the one in force. */
+function withoutComments(source: string): string {
+  return source
+    .split('\n')
+    .filter((line) => !/^\s*(?:\/\/|#|\/?\*)/.test(line))
+    .join('\n');
+}
+
+/** The first number set for `minSdkVersion`, in Groovy, Kotlin or gradle.properties. */
+export function minSdkIn(source: string): string | undefined {
+  return /minSdkVersion\s*=\s*(\d+)/.exec(withoutComments(source))?.[1];
+}
+
+type Wiring = {
+  /** The call that links Expo modules. */
+  call: string;
+  /** React Native's own autolinking: without it this file is not where an app links modules. */
+  reactNative: RegExp;
+  /** Code loaded from a file this check does not read, where the call may be. */
+  elsewhere: RegExp;
+};
+
+export const ANDROID_WIRING: Wiring = {
+  call: 'useExpoModules',
+  reactNative: /com\.facebook\.react\.settings|autolinkLibrariesFromCommand/,
+  elsewhere: /\bapply\s*\(?\s*from\b/,
+};
+
+export const IOS_WIRING: Wiring = {
+  call: 'use_expo_modules!',
+  reactNative: /use_native_modules!/,
+  elsewhere: /\b(?:require_relative|load|eval|instance_eval)\b(?!.*node_modules)/,
+};
+
+/** Fails only on React Native's template as it ships. Anything customized further is a skip. */
+export function checkExpoWiring(file: string, source: string | null, wiring: Wiring): Check {
+  const label = 'Expo modules linked';
+  if (source === null) return skip(label, `no ${file} to read`);
+
+  const code = withoutComments(source);
+  if (code.includes(wiring.call)) return pass(label, file);
+  if (!wiring.reactNative.test(code) || wiring.elsewhere.test(code) || /expo/i.test(code)) {
+    return skip(label, `${file} does not call ${wiring.call}, which may be done elsewhere`);
+  }
+  return fail(
+    label,
+    `${file} does not call ${wiring.call}, so the app cannot find this module: see "Wiring Expo ` +
+      `modules" in the installation guide`,
+  );
+}
+
+const CAMERA_TEXT = 'NSCameraUsageDescription';
+
+/** Xcode can also write the text into a generated Info.plist, from a build setting. */
+export function checkCameraText(plist: string | null, pbxproj: string | null): Check {
+  const text = new RegExp(
+    `<key>${CAMERA_TEXT}</key>\\s*(?:<string>([^<]*)</string>|<string\\s*/>)`,
+  );
+
+  if (plist?.includes(CAMERA_TEXT)) {
+    const found = text.exec(plist);
+    return found !== null && (found[1] ?? '').trim() === ''
+      ? fail(CAMERA_TEXT, 'empty in Info.plist')
+      : pass(CAMERA_TEXT, 'Info.plist');
+  }
+  if (
+    pbxproj?.includes(`INFOPLIST_KEY_${CAMERA_TEXT}`) &&
+    /GENERATE_INFOPLIST_FILE = YES/.test(pbxproj)
+  ) {
+    return pass(CAMERA_TEXT, `INFOPLIST_KEY_${CAMERA_TEXT} in the Xcode project`);
+  }
+  return plist === null
+    ? skip(CAMERA_TEXT, 'no Info.plist, run prebuild first')
+    : fail(CAMERA_TEXT, 'missing from Info.plist');
+}
+
 export async function readIfPresent(filePath: string): Promise<string | null> {
   try {
     return await readFile(filePath, 'utf8');

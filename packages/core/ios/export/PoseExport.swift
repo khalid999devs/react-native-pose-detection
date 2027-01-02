@@ -12,11 +12,15 @@ enum PoseExport {
   private static let running = CancelRegistry()
 
   static func enqueue(taskId: Int) {
-    running.begin(taskId)
+    running.enqueue(taskId)
   }
 
   static func cancel(taskId: Int) {
     running.cancel(taskId)
+  }
+
+  static func cancelAll(upTo runtime: Int) {
+    running.cancelAll(upTo: runtime)
   }
 
   static func isVideo(uri: String) -> Bool {
@@ -30,20 +34,20 @@ enum PoseExport {
     taskId: Int,
     onProgress: @escaping (Float) -> Void
   ) throws -> ExportSummary {
-    running.begin(taskId)
+    let job = running.start(taskId)
     // A suspended app can be killed mid-write with nothing unwound; the background task buys time,
     // and its expiry cancels so the export leaves through the usual cleanup.
     let background = UIApplication.shared.beginBackgroundTask(withName: "pose-export") {
-      running.cancel(taskId)
+      running.cancel(job)
     }
     defer {
-      running.end(taskId)
+      running.end(job)
       if background != .invalid {
         UIApplication.shared.endBackgroundTask(background)
       }
     }
     // Cancelled while it waited in the queue.
-    if running.isCancelled(taskId) { throw ExportCancelled() }
+    if running.isCancelled(job) { throw ExportCancelled() }
 
     let source = JS.url(uri)
     let options = try ExportOptions.parse(raw, sourceName: source.deletingPathExtension().lastPathComponent)
@@ -54,7 +58,7 @@ enum PoseExport {
       let exporter = VideoExporter(
         source: source,
         options: options,
-        isCancelled: { running.isCancelled(taskId) },
+        isCancelled: { running.isCancelled(job) },
         onProgress: onProgress
       )
       return try exporter.run()

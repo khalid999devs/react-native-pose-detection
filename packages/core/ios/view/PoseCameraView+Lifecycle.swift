@@ -17,7 +17,12 @@ extension PoseCameraView {
     observe(UIApplication.didEnterBackgroundNotification) { $0.handleBackground() }
     observe(UIApplication.willEnterForegroundNotification) { $0.handleForeground() }
     // A 180-degree turn fires nothing else, and a stale rotation leaves landmarks upside down.
-    observe(UIDevice.orientationDidChangeNotification) { $0.camera.updateTargetRotation() }
+    observe(UIDevice.orientationDidChangeNotification) { view in
+      view.camera.updateTargetRotation()
+      DispatchQueue.main.asyncAfter(deadline: .now() + PoseCameraView.rotationSettleSeconds) { [weak view] in
+        view?.camera.refreshTargetRotation()
+      }
+    }
     // Heat applies at once; the timer catches cooling, which counts only after it has held.
     observe(ProcessInfo.thermalStateDidChangeNotification) { $0.sampleHeat() }
     observe(Notification.Name.NSProcessInfoPowerStateDidChange) { $0.sampleHeat() }
@@ -26,6 +31,11 @@ extension PoseCameraView {
     PoseLog.claimStream(self)
     startLogTimer()
     startHeatTimer()
+    backgrounded = false
+    // A camera that left the screen starts again when it comes back, as it always has.
+    pausedByRef = false
+    // Props start the session before there is a window to read the orientation from.
+    camera.refreshTargetRotation()
     // A reattached view restores what the props already say.
     onPropsUpdated()
   }
@@ -62,8 +72,9 @@ extension PoseCameraView {
     observerTokens.removeAll()
   }
 
-  /// The landmarker is the largest block of memory there is to give back.
+  /// Only a parked landmarker is given back: nothing would rebuild one that is in use.
   private func handleMemoryWarning() {
+    guard !feeding.value else { return }
     PoseLog.warn(.detector, "memory warning, releasing the landmarker")
     releaseDetector()
     overlayView.clearPose()
@@ -72,14 +83,16 @@ extension PoseCameraView {
   /// AVFoundation stops the session itself; parking makes a quick return instant.
   private func handleBackground() {
     PoseLog.info(.camera, "backgrounded, parking the detector")
+    backgrounded = true
     parkDetector(for: PoseCameraView.awayReleaseSeconds)
-    overlayView.clearPose()
   }
 
   private func handleForeground() {
-    guard started, propActive else { return }
+    backgrounded = false
+    guard started, propActive, !pausedByRef else { return }
     PoseLog.info(.camera, "foregrounded, restoring detection")
     applyDetectionState()
+    emitReadyOnce()
   }
 
   /// The first attached view drains the shared log; with none attached, the module flushes.

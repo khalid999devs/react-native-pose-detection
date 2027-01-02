@@ -65,7 +65,7 @@ internal fun withinBounds(
     return true
 }
 
-internal class AngleCondition(
+internal data class AngleCondition(
     private val proximal: Int,
     private val vertex: Int,
     private val distal: Int,
@@ -89,7 +89,7 @@ internal class AngleCondition(
 }
 
 /** A bound naming a joint reads that joint in the same frame, so it holds at any camera distance. */
-internal class LandmarkCondition(
+internal data class LandmarkCondition(
     private val axis: Int,
     private val joint: Int,
     private val below: Float,
@@ -105,7 +105,7 @@ internal class LandmarkCondition(
     }
 }
 
-internal class VelocityCondition(
+internal data class VelocityCondition(
     private val axis: Int,
     /** [NO_JOINT] is `centerOfMass`, whose velocity is already computed for the wire. */
     private val joint: Int,
@@ -123,7 +123,7 @@ internal class VelocityCondition(
     }
 }
 
-internal class VisibilityCondition(
+internal data class VisibilityCondition(
     private val joint: Int,
     private val above: Float,
 ) : PoseCondition() {
@@ -137,6 +137,10 @@ internal class AllCondition(
         for (member in members) if (!member.matches(frame)) return false
         return true
     }
+
+    override fun equals(other: Any?): Boolean = other is AllCondition && members.contentEquals(other.members)
+
+    override fun hashCode(): Int = members.contentHashCode()
 }
 
 internal class AnyCondition(
@@ -146,6 +150,10 @@ internal class AnyCondition(
         for (member in members) if (member.matches(frame)) return true
         return false
     }
+
+    override fun equals(other: Any?): Boolean = other is AnyCondition && members.contentEquals(other.members)
+
+    override fun hashCode(): Int = members.contentHashCode()
 }
 
 /** What an unparseable condition becomes. Never matching beats matching for the wrong reason. */
@@ -153,7 +161,7 @@ internal object NeverCondition : PoseCondition() {
     override fun matches(frame: FrameContext): Boolean = false
 }
 
-internal class NotCondition(
+internal data class NotCondition(
     private val inner: PoseCondition,
 ) : PoseCondition() {
     override fun matches(frame: FrameContext): Boolean = !inner.matches(frame)

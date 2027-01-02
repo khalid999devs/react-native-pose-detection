@@ -26,6 +26,27 @@ const poses = await detectOnImage(uri, { maxPoses: 1 });
 Accepts a local file URI, a `content://` URI on Android, or an `http(s)` URL, which is fetched
 whole before it is decoded.
 
+### A photo the user picks
+
+Any picker that returns a file URI works. With
+[`expo-image-picker`](https://docs.expo.dev/versions/latest/sdk/imagepicker/):
+
+```tsx
+import * as ImagePicker from 'expo-image-picker';
+import { detectOnImage } from 'react-native-pose-detection';
+
+export async function kneeAngleFromPhoto() {
+  const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'] });
+  const photo = picked.assets?.[0];
+  if (!photo) return null;                     // cancelled
+
+  const [pose] = await detectOnImage(photo.uri);
+  return pose?.angles?.leftKnee ?? null;       // null when nobody was found
+}
+```
+
+### What happens to the photo
+
 The photo is decoded upright, with its EXIF orientation applied, and no larger than 1920 pixels
 on its long side. That is already more than the model looks at: the detector sees 224 pixels of
 the whole picture and the landmarks come from a 256-pixel crop around the body. A 48-megapixel
@@ -52,7 +73,7 @@ task.cancel();                         // resolves task.frames with what was dec
 | `fps` | `10` | sampling rate, not the video's own frame rate |
 | `maxPoses` | `1` | each frame is the subject's, the largest body in it |
 | `minConfidence` | follows `maxPoses` | as for photos |
-| `startMs` / `endMs` | full clip | trim a range, `endMs` excluded. Only the range is decoded |
+| `startMs` / `endMs` | full clip | trim a range, `endMs` excluded. Both are positions in the video, so `endMs` must be after `startMs`. Only the range is decoded |
 | `smoothing` | `'auto'` | off for one pose, which MediaPipe already smooths, on for several |
 | `onProgress` | n/a | `(progress: number) => void`, never frames |
 
@@ -62,6 +83,9 @@ the monotonic clock the camera stamps frames with, and smoothing and `velocity` 
 against those real positions. Both start over when the subject is lost, when a different person
 becomes the largest body, and across a gap of more than two and a half samples, or 200 ms when
 that is longer.
+
+Give it a video on the device. A `https://` address is not supported on iOS, and neither is a `ph://` one
+from the photo library: download or copy the video first. `exportPose` has the same limit for videos.
 
 The video is decoded once, in order, and scaled down to 960 pixels on its long side as it
 decodes. Frames between samples are decoded and dropped without being converted, so sampling a
@@ -109,6 +133,9 @@ const task = exportPose(pickedUri, {
 
 const { uri, width, height, posesFound } = await task.result;
 ```
+
+**The live camera does not record.** To get a video of a session with the skeleton on it, record it with
+another camera library, then pass the file to `exportPose()`.
 
 The painting is the same native renderer the live camera uses. There is no JavaScript drawing
 layer and nothing for your app to implement: you pass the colors and thicknesses you would pass
@@ -198,7 +225,7 @@ screen, not on the way out the door.
 
 | Option | Default | Notes |
 | --- | --- | --- |
-| `overlay` | `true` | The same shape `<PoseCamera overlay>` takes. `false` writes an unpainted, size-capped copy |
+| `overlay` | `true` | The same shape `<PoseCamera overlay>` takes, with the same [colors](./reference/pose-camera.md#switches). `false` writes an unpainted, size-capped copy |
 | `maxPoses` | `1` | Up to 5. Every pose found is painted |
 | `minConfidence` | follows `maxPoses` | 0.1 to 1: `0.5` at `maxPoses: 1`, `0.3` above it. See below |
 | `fps` | `10` | Detection samples a second, not output frame rate |

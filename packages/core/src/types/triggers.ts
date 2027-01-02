@@ -23,7 +23,7 @@ export type LandmarkYCondition = {
   above?: number | JointName;
 };
 
-/** Normalized units per second. */
+/** Normalized units per second. Positive `velocityY` is downward. */
 export type VelocityXCondition = {
   velocityX: 'centerOfMass' | JointName;
   below?: number;
