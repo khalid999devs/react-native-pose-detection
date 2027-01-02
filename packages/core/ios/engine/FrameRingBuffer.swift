@@ -5,6 +5,9 @@ final class FrameRingBuffer {
   /// Two seconds at 30 fps, which is longer than any stall a drain recovers from.
   private static let capacity = 64
 
+  /// A batch flushes here, before the buffer starts dropping.
+  private static let nearlyFullCount = capacity * 3 / 4
+
   /// Unredeemed tickets past this many are overwritten. Redemption is one microtask away.
   private static let tickets = 8
 
@@ -78,6 +81,12 @@ final class FrameRingBuffer {
     return frames > 0 || dropped > 0
   }
 
+  var nearlyFull: Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    return count >= FrameRingBuffer.nearlyFullCount
+  }
+
   func empty() -> Data {
     return WireWriter.empty()
   }
@@ -92,11 +101,11 @@ final class FrameRingBuffer {
     }
   }
 
-  /// Returns the ticket that claims `frame`, or 0 when no layout is set yet.
-  func mintSnapshot(_ frame: [Float], timestampMs: Double, processingMs: Double) -> Int {
+  /// Returns the ticket that claims `frame`, or 0 when `shape` is not the current layout.
+  func mintSnapshot(_ frame: [Float], shape: FrameShape, timestampMs: Double, processingMs: Double) -> Int {
     lock.lock()
     defer { lock.unlock() }
-    guard stride > 0, frame.count >= stride else { return 0 }
+    guard shape === layout, stride > 0, frame.count >= stride else { return 0 }
 
     let ticket = nextTicket
     nextTicket += 1
@@ -128,10 +137,11 @@ final class FrameRingBuffer {
   }
 
   /// The latest frame is recorded either way. A full buffer drops and counts its oldest frame.
-  func submit(_ frame: [Float], timestampMs: Double, processingMs: Double, buffered: Bool) {
+  func submit(_ frame: [Float], shape: FrameShape, timestampMs: Double, processingMs: Double, buffered: Bool) {
     lock.lock()
     defer { lock.unlock() }
-    guard stride > 0, frame.count >= stride else { return }
+    // By identity: two selections of the same length would pass a size check under the wrong joints.
+    guard shape === layout, stride > 0, frame.count >= stride else { return }
 
     copy(from: frame, into: &latest)
     latestTimestamp = timestampMs

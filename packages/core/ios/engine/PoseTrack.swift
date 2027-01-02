@@ -7,9 +7,18 @@ enum Continuity {
   /// Two and a half intervals: one late frame still continues, two missed ones do not.
   static let gapIntervals = 2.5
 
-  static func maxGapMs(fps: Double) -> Double {
-    guard fps.isFinite, fps > 0 else { return minimumGapMs }
-    return max(minimumGapMs, gapIntervals * 1_000 / fps)
+  /// The rate has a floor the model can miss, so a frame's own cost sets the interval too.
+  static func maxGapMs(fps: Double, processingMs: Double = 0) -> Double {
+    let costMs = max(minimumGapMs, gapIntervals * processingMs)
+    guard fps.isFinite, fps > 0 else { return costMs }
+    return max(costMs, gapIntervals * 1_000 / fps)
+  }
+
+  /// Exposure to exposure, in seconds. NaN when there is no earlier frame, or a gap, to measure from.
+  static func elapsedSeconds(previousMs: Double, capturedMs: Double, maxGapMs: Double) -> Float {
+    let elapsedMs = capturedMs - previousMs
+    let comparable = previousMs > 0 && elapsedMs > 0 && elapsedMs <= maxGapMs
+    return comparable ? Float(elapsedMs / 1_000) : .nan
   }
 }
 

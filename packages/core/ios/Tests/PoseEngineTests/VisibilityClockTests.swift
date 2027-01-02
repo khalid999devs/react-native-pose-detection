@@ -55,6 +55,13 @@ final class VisibilityClockTests: XCTestCase {
     XCTAssertEqual(at10[3], reference[9], accuracy: 1e-4)
   }
 
+  func testARaisedHandCrossesHalfInTheTimeItTakesAt30Fps() {
+    let at10 = run([0.1] + [Float](repeating: 0.95, count: 12), intervalMs: 100)
+    // At 30 fps it crosses after seven frames, 233 ms: between the 10 fps frames at 200 and 300 ms.
+    XCTAssertLessThan(at10[2], 0.5)
+    XCTAssertGreaterThan(at10[3], 0.5)
+  }
+
   func testTheFirstFrameAfterAResetPassesThrough() {
     _ = run([0.2, 0.2], intervalMs: 100)
     clock.reset()
@@ -84,5 +91,15 @@ final class VisibilityClockTests: XCTestCase {
     clock.apply(to: &next, timestampMs: 500)
     let expected = before + VisibilityClock.weight(elapsedMs: 100) * (0.95 - before)
     XCTAssertEqual(next[Skeleton.offsetVisibility], expected, accuracy: 1e-4)
+  }
+
+  func testAHandoverAfterALongGapStartsOverInstead() {
+    _ = run([0.3, 0.3], intervalMs: 100)
+    clock.handOver()
+
+    // Close to the old value, so that inverting against it gives a number the filter would accept.
+    var landmarks = frame(0.35)
+    clock.apply(to: &landmarks, timestampMs: 100 + VisibilityClock.handoverMaxGapMs + 1)
+    XCTAssertEqual(landmarks[Skeleton.offsetVisibility], 0.35)
   }
 }

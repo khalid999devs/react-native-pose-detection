@@ -12,6 +12,8 @@ struct FrameScalars {
 struct FrameTiming {
   let size: CaptureSize
   let nowMs: Int64
+  let capturedMs: Double
+  let processingMs: Double
   let comparable: Bool
   let elapsedSeconds: Float
 }
@@ -32,7 +34,18 @@ extension PoseCameraView: PoseDetectorObserver {
       visibilityClock.reset()
       return
     }
+    // A result still in flight when detection stopped may not draw, fire or answer `snapshot()`.
+    guard detecting else {
+      visibilityClock.reset()
+      return
+    }
     accept(result, timestampMs: timestampMs, visibilitySmoothed: detector.maxPoses == 1)
+    // Again: a stop that landed during `accept` had already cleared.
+    if !detecting { dropCurrentPose() }
+  }
+
+  private var detecting: Bool {
+    return feeding.value && !rate.value.detectionPaused
   }
 
   private func countResult(_ nowMs: Int64) {
@@ -84,15 +97,23 @@ extension PoseCameraView: PoseDetectorObserver {
       PoseLog.debug(.engine, "the primary pose is somebody else now, starting its motion over")
       resetVelocity()
       smoothing.reset()
+      triggers.onPoseLost()
     }
     previousBox = box
 
+    let dispatched = detector.value?.dispatchNanos(for: result.timestampInMilliseconds) ?? 0
+    let processingMs = dispatched == 0
+      ? 0
+      : Double(Monotonic.nowNanos() - dispatched) / PoseCameraView.nanosPerMilli
+
     // Velocity across a gap (a switch, pause or background) is no real speed; see `Continuity`.
-    let elapsedMs = Double(nowMs) - previousFrameMs.value
+    // By capture time: arrival times carry the change in inference time.
     let expectedFps = Double(idleFps.value ?? rate.value.fps)
-    let comparable = previousFrameMs.value > 0 && elapsedMs > 0
-      && elapsedMs <= Continuity.maxGapMs(fps: expectedFps)
-    let elapsedSeconds = comparable ? Float(elapsedMs / PoseCameraView.millisPerSecond) : Float.nan
+    let elapsedSeconds = Continuity.elapsedSeconds(
+      previousMs: previousFrameMs.value,
+      capturedMs: Double(timestampMs),
+      maxGapMs: Continuity.maxGapMs(fps: expectedFps, processingMs: processingMs)
+    )
 
     let size = frameSize.value
 
@@ -113,7 +134,9 @@ extension PoseCameraView: PoseDetectorObserver {
     buildFrame(result: result, pose: primaryIndex, poseSize: primary.count, timing: FrameTiming(
       size: size,
       nowMs: nowMs,
-      comparable: comparable,
+      capturedMs: Double(timestampMs),
+      processingMs: processingMs,
+      comparable: !elapsedSeconds.isNaN,
       elapsedSeconds: elapsedSeconds
     ))
   }
@@ -194,6 +217,7 @@ extension PoseCameraView: PoseDetectorObserver {
   private func buildFrame(result: PoseLandmarkerResult, pose: Int, poseSize: Int, timing: FrameTiming) {
     let size = timing.size
     let nowMs = timing.nowMs
+    let processingMs = timing.processingMs
     let elapsedSeconds = timing.elapsedSeconds
 
     // One read, so the shape and its scratch buffer come from the same layout.
@@ -208,11 +232,6 @@ extension PoseCameraView: PoseDetectorObserver {
     let scalars = writeScalars(into: layout, at: cursor, comparable: timing.comparable, elapsed: elapsedSeconds)
     let comX = scalars.comX
     let comY = scalars.comY
-
-    let dispatched = detector.value?.dispatchNanos(for: result.timestampInMilliseconds) ?? 0
-    let processingMs = dispatched == 0
-      ? 0
-      : Double(Monotonic.nowNanos() - dispatched) / PoseCameraView.nanosPerMilli
 
     evaluateTriggers(layout: layout, measurements: FrameMeasurements(
       nowMs: nowMs,
@@ -240,9 +259,9 @@ extension PoseCameraView: PoseDetectorObserver {
     hasPreviousLandmarks = true
     previousComX = comX
     previousComY = comY
-    previousFrameMs.value = timestampMs
+    previousFrameMs.value = timing.capturedMs
 
-    deliver(layout.scratch, timestampMs: timestampMs, processingMs: processingMs)
+    deliver(layout, timestampMs: timestampMs, processingMs: processingMs)
   }
 
   /// Returns where scalars start. Writes via `layout.scratch`: a local var would copy the array.

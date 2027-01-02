@@ -58,16 +58,23 @@ extension PoseCameraView {
   }
 
   func pauseCamera() {
+    pausedByRef = true
     camera.setAnalyzerEnabled(false)
     camera.pause()
     parkDetector(for: PoseCameraView.parkedReleaseSeconds)
-    overlayView.clearPose()
   }
 
   func resumeCamera() {
+    guard propActive else { return }
+    pausedByRef = false
+    guard started else {
+      // Off screen, the next attach starts it.
+      if window != nil { startSession() }
+      return
+    }
     camera.setAnalyzerEnabled(true)
     camera.resume { [weak self] code, error in
-      self?.emitError(code, error)
+      self?.cameraFailed(code, error)
     }
     syncOverlayMirroring()
   }
@@ -170,7 +177,8 @@ extension PoseCameraView {
   // MARK: - Events
 
   func emitReadyOnce() {
-    guard !readySent, camera.isBound else { return }
+    // Not from the background: the landmarker `onReady` describes is built on the way back.
+    guard !readySent, camera.isBound, !backgrounded else { return }
     // Held while a build is pending: onReady reports the delegate actually in use.
     guard !detectorPending else { return }
     readySent = true

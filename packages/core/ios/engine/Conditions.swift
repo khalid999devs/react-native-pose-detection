@@ -32,6 +32,27 @@ final class FrameContext {
 
 protocol PoseCondition {
   func matches(_ frame: FrameContext) -> Bool
+  func sameAs(_ other: any PoseCondition) -> Bool
+}
+
+extension PoseCondition where Self: Equatable {
+  func sameAs(_ other: any PoseCondition) -> Bool {
+    return other as? Self == self
+  }
+}
+
+private func sameMembers(_ members: [any PoseCondition], _ others: [any PoseCondition]) -> Bool {
+  return members.count == others.count && zip(members, others).allSatisfy { $0.sameAs($1) }
+}
+
+/// An absent threshold is NaN, and plain `==` would make two absent ones differ.
+@propertyWrapper
+struct Bound: Equatable {
+  var wrappedValue: Float
+
+  static func == (lhs: Bound, rhs: Bound) -> Bool {
+    return lhs.wrappedValue == rhs.wrappedValue || (lhs.wrappedValue.isNaN && rhs.wrappedValue.isNaN)
+  }
 }
 
 let noJoint = -1
@@ -54,14 +75,14 @@ func withinBounds(
   return true
 }
 
-struct AngleCondition: PoseCondition {
+struct AngleCondition: PoseCondition, Equatable {
   let proximal: Int
   let vertex: Int
   let distal: Int
-  let below: Float
-  let above: Float
-  let betweenMin: Float
-  let betweenMax: Float
+  @Bound var below: Float
+  @Bound var above: Float
+  @Bound var betweenMin: Float
+  @Bound var betweenMax: Float
 
   func matches(_ frame: FrameContext) -> Bool {
     let value = Geometry.angleDegrees(
@@ -76,12 +97,12 @@ struct AngleCondition: PoseCondition {
   }
 }
 
-struct LandmarkCondition: PoseCondition {
+struct LandmarkCondition: PoseCondition, Equatable {
   let axis: Int
   let joint: Int
-  let below: Float
+  @Bound var below: Float
   let belowJoint: Int
-  let above: Float
+  @Bound var above: Float
   let aboveJoint: Int
 
   func matches(_ frame: FrameContext) -> Bool {
@@ -92,12 +113,12 @@ struct LandmarkCondition: PoseCondition {
   }
 }
 
-struct VelocityCondition: PoseCondition {
+struct VelocityCondition: PoseCondition, Equatable {
   let axis: Int
   /// `noJoint` means `centerOfMass`, whose velocity the wire already carries.
   let joint: Int
-  let below: Float
-  let above: Float
+  @Bound var below: Float
+  @Bound var above: Float
 
   func matches(_ frame: FrameContext) -> Bool {
     let value: Float
@@ -112,9 +133,9 @@ struct VelocityCondition: PoseCondition {
   }
 }
 
-struct VisibilityCondition: PoseCondition {
+struct VisibilityCondition: PoseCondition, Equatable {
   let joint: Int
-  let above: Float
+  @Bound var above: Float
 
   func matches(_ frame: FrameContext) -> Bool {
     return Geometry.visibility(frame.landmarks, joint: joint) > above
@@ -128,6 +149,11 @@ struct AllCondition: PoseCondition {
     for member in members where !member.matches(frame) { return false }
     return true
   }
+
+  func sameAs(_ other: any PoseCondition) -> Bool {
+    guard let other = other as? AllCondition else { return false }
+    return sameMembers(members, other.members)
+  }
 }
 
 struct AnyCondition: PoseCondition {
@@ -137,9 +163,14 @@ struct AnyCondition: PoseCondition {
     for member in members where member.matches(frame) { return true }
     return false
   }
+
+  func sameAs(_ other: any PoseCondition) -> Bool {
+    guard let other = other as? AnyCondition else { return false }
+    return sameMembers(members, other.members)
+  }
 }
 
-struct NeverCondition: PoseCondition {
+struct NeverCondition: PoseCondition, Equatable {
   func matches(_ frame: FrameContext) -> Bool { return false }
 }
 
@@ -148,5 +179,10 @@ struct NotCondition: PoseCondition {
 
   func matches(_ frame: FrameContext) -> Bool {
     return !inner.matches(frame)
+  }
+
+  func sameAs(_ other: any PoseCondition) -> Bool {
+    guard let other = other as? NotCondition else { return false }
+    return inner.sameAs(other.inner)
   }
 }

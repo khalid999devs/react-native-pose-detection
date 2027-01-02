@@ -23,9 +23,9 @@ extension CameraSource {
 
     let session = AVCaptureSession()
     session.beginConfiguration()
-    session.sessionPreset = CameraSource.preset(for: request.previewSize)
 
     let resolved = try resolveDevice(request.target, fallbackAllowed: request.fallbackAllowed)
+    session.sessionPreset = CameraSource.preset(for: request.previewSize, on: resolved.device)
     let deviceInput = try AVCaptureDeviceInput(device: resolved.device)
     guard session.canAddInput(deviceInput) else {
       session.commitConfiguration()
@@ -46,6 +46,8 @@ extension CameraSource {
     self.input = deviceInput
     self.output = videoOutput
     self.boundFacing = resolved.facing
+    self.boundPreviewSize = request.previewSize
+    observe(session)
 
     applyOrientation(orientation)
     session.commitConfiguration()
@@ -91,6 +93,9 @@ extension CameraSource {
       if let existing = input {
         session.removeInput(existing)
       }
+      // While no input is attached: a session refuses a lens that lacks its preset.
+      let preset = CameraSource.preset(for: boundPreviewSize, on: device)
+      if preset != session.sessionPreset { session.sessionPreset = preset }
       let next = try AVCaptureDeviceInput(device: device)
       guard session.canAddInput(next) else {
         if let existing = input, session.canAddInput(existing) { session.addInput(existing) }
