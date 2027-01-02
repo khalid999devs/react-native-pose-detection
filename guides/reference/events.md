@@ -85,7 +85,7 @@ rather than appearing as a new string.
 | `CAMERA_SWITCH_FAILED` | ❌ | Rolled back to the previous camera |
 | `GPU_UNAVAILABLE` | ❌ | Fell back to CPU: expect lower frame rates |
 | `DETECTION_FAILED` | ❌ | One frame or one drained batch failed, or your own frame callback threw; the pipeline continues |
-| `EXPORT_FAILED` | ❌ | `exportPose` could not read, paint or write the file |
+| `EXPORT_FAILED` | ❌ | `exportPose` could not read, paint or write the file, or the app has no model in it |
 | `EXPORT_CANCELLED` | ❌ | `exportPose` was cancelled; the partial file was deleted |
 
 The last two never arrive on `onError`. They are the codes `exportPose` rejects with, and they

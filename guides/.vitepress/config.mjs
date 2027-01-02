@@ -57,6 +57,9 @@ const DESCRIPTIONS = {
   'camera-control.md':
     'Switch lenses, pause the camera, stop detection or hide the skeleton in React Native, and what the ' +
     'app lifecycle and front-camera mirroring do.',
+  'updating.md':
+    'Update react-native-pose-detection safely in an Expo or bare React Native app: the steps, what each ' +
+    'version changes for a working app, and how to go back.',
   'files.md':
     'Get pose landmarks from a photo or a video file in React Native, or save a copy with the skeleton ' +
     'painted in: options, cost, cancelling and errors.',
@@ -291,6 +294,7 @@ export default {
           { text: 'Compared with other libraries', link: '/comparison' },
           { text: 'Performance', link: '/performance' },
           { text: 'Troubleshooting', link: '/troubleshooting' },
+          { text: 'Updating', link: '/updating' },
         ],
       },
       {

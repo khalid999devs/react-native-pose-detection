@@ -72,6 +72,9 @@ event to keep state in step. A failed switch rejects the promise as well as rais
 A ref method called in the frame or two after `<PoseCamera>` mounts, before the native view
 exists, waits for it rather than failing, for up to a second.
 
+**Use `facing="auto"` with these two.** A `facing` of `'front'` or `'back'` is a fixed choice, and the next
+change of any prop takes the camera back to it. With `'auto'` the lens you switched to stays.
+
 Preserved across a switch, because only the camera is rebound and the detector is never
 recreated:
 

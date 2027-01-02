@@ -73,7 +73,7 @@ task.cancel();                         // resolves task.frames with what was dec
 | `fps` | `10` | sampling rate, not the video's own frame rate |
 | `maxPoses` | `1` | each frame is the subject's, the largest body in it |
 | `minConfidence` | follows `maxPoses` | as for photos |
-| `startMs` / `endMs` | full clip | trim a range, `endMs` excluded. Only the range is decoded |
+| `startMs` / `endMs` | full clip | trim a range, `endMs` excluded. Both are positions in the video, so `endMs` must be after `startMs`. Only the range is decoded |
 | `smoothing` | `'auto'` | off for one pose, which MediaPipe already smooths, on for several |
 | `onProgress` | n/a | `(progress: number) => void`, never frames |
 
@@ -83,6 +83,9 @@ the monotonic clock the camera stamps frames with, and smoothing and `velocity` 
 against those real positions. Both start over when the subject is lost, when a different person
 becomes the largest body, and across a gap of more than two and a half samples, or 200 ms when
 that is longer.
+
+Give it a video on the device. A `https://` address is not supported on iOS, and neither is a `ph://` one
+from the photo library: download or copy the video first. `exportPose` has the same limit for videos.
 
 The video is decoded once, in order, and scaled down to 960 pixels on its long side as it
 decodes. Frames between samples are decoded and dropped without being converted, so sampling a

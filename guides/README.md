@@ -26,6 +26,7 @@ Working *on* the library? See [docs/](../docs/README.md).
 | [Compared with other libraries](./comparison.md) | When to choose this one, when not to, common mistakes |
 | [Performance](./performance.md) | Profiles, the governor, thermal ladder, app size |
 | [Troubleshooting](./troubleshooting.md) | When something doesn't work, and the log channel |
+| [Updating](./updating.md) | The steps, what a working app may notice, and how to go back |
 
 ## API reference
 

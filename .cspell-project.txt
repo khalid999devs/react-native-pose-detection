@@ -139,3 +139,5 @@ ERESOLVE
 quickpose
 INFOPLIST
 watchapp
+Bangla
+modle

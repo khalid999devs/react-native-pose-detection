@@ -233,7 +233,8 @@ setLogLevel(config: LogLevel | Partial<Record<LogCategory, LogLevel>>): void
 // LogCategory: 'camera' | 'detector' | 'engine' | 'triggers' | 'calibration' | 'overlay'
 ```
 
-Sets the level for the whole app, or per category with a map. Throws `PoseConfigError` on an
+Sets the level for the whole app, or per category with a map, which leaves the other categories as they
+were. Throws `PoseConfigError` on an
 unknown level or category, because a level that silently failed to apply looks like the bug you
 were trying to find. A camera's `logLevel` prop raises it while that camera is mounted, and is
 checked the same way during render.
