@@ -174,8 +174,10 @@ and a trip to the background and back.
   a reference image. The file scenario asserts where the landmarks land and which way up an export
   comes out, not how it looks.
 - **The GPU is only as tested as the device the sweep ran on.** A delegate that fails is caught
-  and replaced by the CPU, and that path has unit coverage, but a GPU that returns wrong answers
-  rather than failing would not be noticed.
+  and replaced by the CPU. Unit tests cover how the GPU's answer is remembered, on both platforms,
+  and which delegates `auto` starts with, on Android. The swap itself is in the camera view, which
+  has no unit tests on either platform. A GPU that returns wrong answers rather than failing would
+  not be noticed.
 - **No profiler runs in CI.** Allocation-free steady state is a property of how the frame path is
   written and was checked with a profiler once, not on every push.
 

@@ -4,9 +4,9 @@
 
 **Real-time human pose detection for React Native and Expo.**
 
-33 body landmarks per frame, detected and drawn entirely in the native layer, powered by
-MediaPipe. Works in Expo and bare React Native projects alike. Nothing crosses the bridge
-until you ask.
+One component opens the camera, finds 33 body landmarks with MediaPipe and draws the skeleton, all
+in native code. It measures joint angles, counts reps, and reads photos and videos. For Expo SDK 56+
+and bare React Native 0.85+, on iOS and Android. MIT licensed: no account, no API key.
 
 [![CI](https://github.com/khalid999devs/react-native-pose-detection/actions/workflows/ci.yml/badge.svg)](https://github.com/khalid999devs/react-native-pose-detection/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/react-native-pose-detection)](https://www.npmjs.com/package/react-native-pose-detection)
@@ -34,11 +34,17 @@ until you ask.
 - **Photos and videos too.** Landmarks from files, or a copy with the skeleton painted in.
 - **Expo or bare, zero runtime dependencies.** Models are downloaded and verified at build time.
 
+Detection runs on the phone. MediaPipe does send Google usage figures about your app, without
+pictures or landmarks:
+[what it sends, and what you have to declare](https://khalid999devs.github.io/react-native-pose-detection/installation#what-mediapipe-sends-to-google).
+
 ## Supported versions
 
 | react-native-pose-detection | Expo SDK | React Native | iOS | Android |
 | --- | --- | --- | --- | --- |
-| 0.2.x | 56 and later | 0.85 and later | 16.4 | 7.0 (API 24) |
+| 0.2.x | 56 and later | 0.85 and later | 16.4 | 9 (API 28) |
+
+On Android the app still installs from 7.0 (API 24). Detection needs 9.
 
 Each Expo SDK is built for one React Native. These pairs are built and tested, and you can stay on
 the one you have:
@@ -49,7 +55,7 @@ the one you have:
 | 57 | 0.86 |
 | 56 | 0.85 |
 
-Expo Go cannot load native code, so use a
+There is no web version, and Expo Go cannot load native code, so use a
 [development build](https://docs.expo.dev/develop/development-builds/introduction/). The
 JavaScript is about 70 KB.
 
@@ -84,6 +90,7 @@ In **`app.json`**, add the config plugin:
 
 ```bash
 npx expo prebuild
+npx expo run:ios   # or run:android
 ```
 
 The plugin installs the model into both native projects and writes the camera permission into
@@ -122,6 +129,9 @@ camera permission to **`ios/<YourApp>/Info.plist`**:
 ```
 
 On Android, the camera permission comes from this package's own manifest.
+
+Then run `pod install` in `ios/` and build the app again. Reloading the JavaScript does not add
+native code.
 
 Either setup can be verified with `npx react-native-pose-detection doctor`, which checks the
 install, including the Expo SDK against React Native, and names anything missing. Every step,
@@ -269,7 +279,7 @@ rest stay automatic.
 | `detection` | `true` | Inference on/off; `false` stops it at once and frees the model after a minute |
 | `overlay` | `true` | The skeleton; boolean or a config object |
 | `smoothing` | `'auto'` | One Euro filter: off for one pose, on for several; boolean or `{ minCutoff, beta }` |
-| `maxPoses` | `1` | Detection ceiling, `1` to `5` |
+| `maxPoses` | `1` | Detection ceiling, `1` to `5`. The overlay, `onPose` and triggers still use the largest body |
 | `minConfidence` | unset = auto | What counts as a body, `0.1` to `1`; unset follows `maxPoses`: 0.6 for one person, 0.3 above |
 | `profile` | `'auto'` | Performance envelope: `'efficient'` `'balanced'` `'quality'` `'unrestricted'` |
 | `targetFps` | `'auto'` | Inference rate; a number replaces the governed rate, capped by the camera |
@@ -294,7 +304,7 @@ Exact types, clamping rules and edge behavior:
 | [`onCameraChange`](https://khalid999devs.github.io/react-native-pose-detection/reference/events#oncamerachange) | a lens switch finished | `facing` |
 | [`onPerformanceChange`](https://khalid999devs.github.io/react-native-pose-detection/reference/events#onperformancechange) | the rate or the delegate moved, or heat or Low Power Mode changed | `reason`, `targetFps`, `delegate`, `limitedBy` |
 | [`onTrigger`](https://khalid999devs.github.io/react-native-pose-detection/reference/events#ontrigger) | a trigger entered, exited or completed a cycle | `id`, `phase`, `count`, `durationMs` |
-| [`onPose`](https://khalid999devs.github.io/react-native-pose-detection/reference/events#onpose-and-onposebatch) | a frame, with `data.mode` `'throttled'` or `'live'` | a `PoseFrame` |
+| [`onPose`](https://khalid999devs.github.io/react-native-pose-detection/reference/events#onpose-and-onposebatch) | a frame, only with `data.mode` `'throttled'` or `'live'` | a `PoseFrame` |
 | [`onPoseBatch`](https://khalid999devs.github.io/react-native-pose-detection/reference/events#onpose-and-onposebatch) | frames, with `data.mode: 'batched'` | `PoseFrame[]` |
 | [`onFramesDropped`](https://khalid999devs.github.io/react-native-pose-detection/reference/events#onframesdropped) | your frame handler fell behind | a count |
 | [`onLog`](https://khalid999devs.github.io/react-native-pose-detection/reference/events#onlog) | diagnostic entries, while logging is on | `LogEntry[]` |
@@ -313,12 +323,12 @@ await cam.current?.switchCamera();
 | Method | Does |
 | --- | --- |
 | `switchCamera()`, `setFacing(facing)` | flips the lens or picks one, resolving once the new one delivers |
-| `pause()`, `resume()` | stops and restarts the camera session |
+| `pause()`, `resume()` | stops the camera session until you resume it |
 | `startDetection()`, `stopDetection()` | turns inference on and off with the preview still running |
 | `setOverlayEnabled(enabled)` | shows or hides the skeleton |
 | `setProfile(profile)`, `getProfile()` | picks a performance profile; reads what was measured and why |
 | `getState()` | facing, rate, delegate and more, synchronously |
-| `snapshot()` | the current frame, whatever `data.mode` is |
+| `snapshot()` | the current `PoseFrame`, whatever `data.mode` is: landmarks, not a picture |
 
 Guarantees and edge cases:
 [ref methods reference](https://khalid999devs.github.io/react-native-pose-detection/reference/ref-methods).
@@ -328,7 +338,8 @@ Guarantees and edge cases:
 A trigger is a condition checked natively on every frame, sending one `onTrigger` event when it
 starts or stops holding. Conditions read `angle`, `landmarkX`, `landmarkY`, `velocityX`,
 `velocityY` or `visibility`, and combine with `all` and `any`; `emit` is `'enter'`, `'exit'`,
-`'cycle'` or `'while'`. Guide: [triggers](https://khalid999devs.github.io/react-native-pose-detection/triggers) · every field:
+`'cycle'` or `'while'`. `y` grows downward, so a hand over the head is
+`{ landmarkY: 'leftWrist', below: 'nose' }`. Guide: [triggers](https://khalid999devs.github.io/react-native-pose-detection/triggers) · every field:
 [trigger schema](https://khalid999devs.github.io/react-native-pose-detection/reference/trigger-schema).
 
 ### Functions
@@ -339,9 +350,9 @@ import { detectOnImage, exportPose, useCameraPermission } from 'react-native-pos
 
 | Function | Does |
 | --- | --- |
-| [`detectOnImage(uri, options?)`](https://khalid999devs.github.io/react-native-pose-detection/reference/functions#detectonimage) | landmarks from a photo |
-| [`detectOnVideo(uri, options?)`](https://khalid999devs.github.io/react-native-pose-detection/reference/functions#detectonvideo) | landmarks from a video, sampled and cancellable |
-| [`exportPose(uri, options?)`](https://khalid999devs.github.io/react-native-pose-detection/reference/functions#exportpose) | a copy of a photo or video with the skeleton painted in |
+| [`detectOnImage(uri, options?)`](https://khalid999devs.github.io/react-native-pose-detection/reference/functions#detectonimage) | landmarks from a photo: `await` gives one `PoseFrame` per person |
+| [`detectOnVideo(uri, options?)`](https://khalid999devs.github.io/react-native-pose-detection/reference/functions#detectonvideo) | landmarks from a video, as a task: `await detectOnVideo(uri).frames` |
+| [`exportPose(uri, options?)`](https://khalid999devs.github.io/react-native-pose-detection/reference/functions#exportpose) | a copy of a photo or video with the skeleton painted in, as a task: `await exportPose(uri).result` |
 | [`useCameraPermission(options?)`](https://khalid999devs.github.io/react-native-pose-detection/reference/functions#usecamerapermission) | the camera permission as React state |
 | [`getCameraPermission()`, `requestCameraPermission()`](https://khalid999devs.github.io/react-native-pose-detection/reference/functions#camera-permission) | reads the permission, or asks for it |
 | [`validateTriggers()`, `assertValidTriggers()`](https://khalid999devs.github.io/react-native-pose-detection/reference/functions#triggers) | checks trigger configs before they render |
@@ -363,7 +374,8 @@ Every guide is also on the searchable **[documentation site](https://khalid999de
 | [Triggers](https://khalid999devs.github.io/react-native-pose-detection/triggers) | Count reps and detect positions natively |
 | [Data delivery](https://khalid999devs.github.io/react-native-pose-detection/data-delivery) | Landmarks in JavaScript, modes and their cost |
 | [Photos and video files](https://khalid999devs.github.io/react-native-pose-detection/files) | Landmarks from files, painted copies |
-| [What you can build](https://khalid999devs.github.io/react-native-pose-detection/recipes) | Worked triggers for squats, holds and jumps |
+| [What you can build](https://khalid999devs.github.io/react-native-pose-detection/recipes) | Worked triggers for squats, holds, jumps and an empty frame |
+| [Compared with other libraries](https://khalid999devs.github.io/react-native-pose-detection/comparison) | When to choose this one, and when not to |
 | [Performance](https://khalid999devs.github.io/react-native-pose-detection/performance) | Profiles, heat, battery, app size |
 | [Troubleshooting](https://khalid999devs.github.io/react-native-pose-detection/troubleshooting) | Real problems, and the log channel |
 
@@ -386,12 +398,26 @@ runs all of it, once as an Expo app and once as a bare one.
 
 - **VisionCamera with an ML Kit pose plugin**, such as `react-native-vision-camera-v3-pose-detection`:
   a fit for an app already built on VisionCamera frame processors. You add a worklets runtime and
-  draw the skeleton yourself, and the pose plugins were last published in 2024.
+  draw the skeleton yourself. The ML Kit pose plugins were last published in 2024.
+- **VisionCamera with a MediaPipe plugin**, such as `react-native-mediapipe-posedetection`: the same
+  33 landmarks for an app on VisionCamera 4. You add the model file and draw the skeleton yourself.
 - **`@thinksys/react-native-mediapipe`**: MediaPipe in a native view, MIT licensed, the closest in
   approach to this one.
 - **TensorFlow.js** with `@tensorflow/tfjs-react-native`: MoveNet or BlazePose from JavaScript over
   WebGL. Its React Native adapter has had no release since November 2023.
-- **QuickPose**: a commercial SDK with ready-made exercises and rep counting.
+- **`react-native-executorch`**: a general model runtime. Its pose models find 17 keypoints, for
+  several people at once. You bring the camera and the drawing.
+- **QuickPose** and **PoseTracker**: commercial SDKs with ready-made rep counting, which needs a key.
+
+Use something else for:
+
+- **Expo Go or the web:** it contains native code, so it needs a development build on a phone.
+- **A screen already built on VisionCamera:** it opens the camera itself and is not a frame processor.
+- **Several people live:** the camera view draws and reports one person, the largest in the frame.
+- **Recording or taking pictures:** the camera view does neither. `exportPose()` paints a file you have.
+- **Ready-made exercises or a form score:** you get angles, positions and counters, and write the rules.
+
+[How it compares with other libraries](https://khalid999devs.github.io/react-native-pose-detection/comparison).
 
 ## Contributing
 

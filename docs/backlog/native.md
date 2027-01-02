@@ -18,16 +18,22 @@ run on an iPhone and on an Android phone: the sweep in `scripts/device-diagnosti
     - a data race on `GlContext::profiling_helper_` is fixed.
 
     It also updates Abseil and drops the LLM inference engine from the mobile builds.
-  - **Which version:** as of 2026-12-14 Google Maven has up to 1.3.0 and CocoaPods up to 1.0.1. Both
-    platforms run the same engine version, so it is the newest one that both have.
+  - **Which version:** both platforms run the same engine version, so it is the newest one that both
+    have. Through CocoaPods that is 1.0.0 and stays 1.0.0: 1.0.1 is its last pod and has no Android
+    build, and CocoaPods takes no new versions since 2026-12-02. From 1.1.0 on, iOS gets MediaPipe as
+    a Swift package, so a newer engine needs this package to ship a `Package.swift` (COMPAT-2 in
+    [waiting.md](./waiting.md)). 1.1.0 to 1.2.3 are the candidates then: 1.3.0 raises the Android
+    `minSdk` to 28 and removes the Objective-C pose landmarker. Checked 2027-01-02.
   - **Where:** [build.gradle:29](../../packages/core/android/build.gradle#L29),
     [ReactNativePoseDetection.podspec:25](../../packages/core/ios/ReactNativePoseDetection.podspec#L25),
     and the reason for the pin in [.github/dependabot.yml](../../.github/dependabot.yml).
   - **Check, following ADR 0007:**
     - `tasks-core`, which holds the native code, resolves at the same version as `tasks-vision`.
     - The APK still carries `arm64-v8a`, `armeabi-v7a`, `x86` and `x86_64` (CI asserts this). Its
-      64-bit libraries must stay 16 KB aligned (CI-3 in [next-patch.md](./next-patch.md)).
-    - Its podspec asks for iOS 16.4 or lower, and its Android `minSdk` is 24 or lower.
+      64-bit libraries must stay 16 KB aligned, which CI asserts too.
+    - Its podspec asks for iOS 16.4 or lower, and the `minSdk` in its Android manifest is 24 or lower.
+      A higher one stops every app on Expo's default of 24 from building. This is about installing:
+      detection needs Android 9 (API 28) already, because the native library of 0.10.35 does.
     - It links on iOS in both example apps. From 0.10.33 on, CocoaPods sometimes failed to link it
       (google-ai-edge/mediapipe#6258).
     - The app-size table in `guides/performance.md` is measured again.
@@ -36,11 +42,14 @@ run on an iPhone and on an Android phone: the sweep in `scripts/device-diagnosti
       - p50 per frame, which in 0.2.1 is about 16.7 ms on an iPhone 15, and about 89 ms on a Redmi
         Note 12 running the full model on the GPU while tracking.
   - **Then:** write a new ADR that supersedes 0007, and name the engine change in the changelog.
-- [ ] **UP-2 · P2 · CameraX 1.6.1 to 1.6.2.**
-  - Released 2026-08-26. Its only fix is "a compilation crash on newer JDK versions when resolving
-    transitively imported JSpecify type annotations". Nothing changes at runtime.
+- [ ] **UP-2 · P2 · CameraX 1.6.1 to 1.7.0.**
+  - **Why:** stable since 2026-11-18. It fixes an `ImageReader` leak in `ImageAnalysis` when the
+    rotation changes or the camera unbinds, and a crash on API 30.
+  - **Needs:** `minSdk` 24, `compileSdk` 36 and AGP 8.9.1 or newer. It brings `kotlin-stdlib` 2.2.20,
+    which nobody has checked against the Kotlin of Expo SDK 56.
   - **Where:** `cameraxVersion` in [build.gradle:31](../../packages/core/android/build.gradle#L31).
-  - Ships with UP-1, so one device run covers both.
+  - **Check:** the example builds on SDK 56, then a long camera session with rotation, background and
+    return on a phone. Ship it with UP-1, so one device run covers both.
 - [ ] **IOS-1 · P3 · [#26](https://github.com/khalid999devs/react-native-pose-detection/issues/26) · iOS: move file jobs to AVFoundation's async asset loading.**
   - **Today:** the synchronous track and duration reads that iOS 16 deprecated, each one warning,
     all kept in [AssetCompat.swift](../../packages/core/ios/AssetCompat.swift). Since 0.2.2 the
@@ -50,6 +59,43 @@ run on an iPhone and on an Android phone: the sweep in `scripts/device-diagnosti
     `AssetCompat`.
   - **Check:** the sweep's `files` scenario and a video export on an iPhone, since this changes how
     every video job opens its media.
+
+## Fixes
+
+- [ ] **AND-1 · P2 · Android: report a camera that cannot open.**
+  - **Today:** `bindToLifecycle` returns before the camera opens. When it then cannot open, because a
+    work profile disables it for example, only CameraX's `cameraState` says so, and nothing reads that.
+    `onReady` fires, the view stays black and no error arrives.
+  - **Fix:** keep the `Camera` that `bindToLifecycle` returns, and observe
+    `camera.cameraInfo.cameraState` until the session changes. Send an error of type `CRITICAL` to
+    `onCameraFailed` as `CAMERA_START_FAILED`. Skip the recoverable ones, such as a camera in use:
+    CameraX retries those itself.
+  - **Where:** `bind` in
+    [CameraSource.kt](../../packages/core/android/src/main/java/com/posedetection/camera/CameraSource.kt).
+  - **Check:** disable the camera with a device-policy test app and expect one fatal error. Then open
+    another camera app in split screen and expect none, with the preview back afterwards.
+- [ ] **TRACK-1 · P2 · Keep following the same person.**
+  - **Today:** with `maxPoses` above 1, every frame takes the largest body as the primary one. An active
+    trigger stays active when that becomes somebody else, so it can count a rep nobody did. A is down
+    in a squat. B, standing, steps closer and becomes the largest. B's straight knee meets `exit`, and
+    the counter goes up.
+  - **Fix:** keep the current person while they are still tracked, and change only when another body has
+    been clearly larger for a while. When the person does change, return active triggers to idle
+    without counting. Do that only when more than one body was found, so that one fast mover at a low
+    frame rate does not lose a rep. The rule is the same on both platforms.
+  - **Where:** `PoseBox.primary` in `Geometry.kt` and `Geometry.swift`, and the change of person in
+    `PoseCameraView.kt` and `PoseCameraView+Frames.swift`.
+  - **Check:** the scene above as an engine test on both platforms, then two people in front of a phone.
+- [ ] **WIRE-1 · P3 · A layout number in the frame buffer.**
+  - **Today:** the decoder compares counts. After `select` or `angles` changes to another list of the
+    same length, a frame buffered under the old list can arrive with the new names on it. It lasts a
+    few milliseconds, until native takes the new layout.
+  - **Fix:** JavaScript numbers each layout and sends the number with `data`. Native writes it into the
+    buffer's header, and the decoder drops a buffer with another number.
+  - **Where:** `wire.ts` and `decodeFrames.ts` in `packages/core/src/frames`, `FrameWire.kt`, and the
+    writer in `packages/core/ios/engine`. `wireParity.test.ts` holds the three together.
+  - **Check:** a decoder test that swaps `['leftKnee']` for `['rightKnee']`. Then remove the warning in
+    `guides/data-delivery.md`.
 
 ## Performance
 
@@ -109,3 +155,11 @@ Assumptions in the code that nobody has measured yet.
   and per platform, and replace the iOS estimates in `guides/performance.md`.
 - [ ] **INV-10 · [#33](https://github.com/khalid999devs/react-native-pose-detection/issues/33) · Frame rates on three or four more phones,** from low end to high end, beyond the
   iPhone 15 and the Redmi Note 12.
+- [ ] **INV-11 · Whether a working Android GPU ever fails to start.** One failed GPU start is stored, and
+  the phone stays on the CPU until its OS, the model or MediaPipe changes. The cause can be a passing
+  one, such as too little memory. If that happens on a real phone, store the CPU only after the GPU has
+  failed in two launches. See `rejectGpu` in `PoseCameraView.kt`.
+- [ ] **INV-12 · Android phones whose lenses use different clocks.** `PoseDetector.detect` never lets
+  time go back. After a switch to a lens with an older clock, time moves 1 ms a frame, and a hidden joint
+  stays visible for many frames. Log `SENSOR_INFO_TIMESTAMP_SOURCE` for each lens. No phone with two
+  different values is known. If one is found, start the landmarker's time over on a switch.
