@@ -26,6 +26,27 @@ const poses = await detectOnImage(uri, { maxPoses: 1 });
 Accepts a local file URI, a `content://` URI on Android, or an `http(s)` URL, which is fetched
 whole before it is decoded.
 
+### A photo the user picks
+
+Any picker that returns a file URI works. With
+[`expo-image-picker`](https://docs.expo.dev/versions/latest/sdk/imagepicker/):
+
+```tsx
+import * as ImagePicker from 'expo-image-picker';
+import { detectOnImage } from 'react-native-pose-detection';
+
+export async function kneeAngleFromPhoto() {
+  const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'] });
+  const photo = picked.assets?.[0];
+  if (!photo) return null;                     // cancelled
+
+  const [pose] = await detectOnImage(photo.uri);
+  return pose?.angles?.leftKnee ?? null;       // null when nobody was found
+}
+```
+
+### What happens to the photo
+
 The photo is decoded upright, with its EXIF orientation applied, and no larger than 1920 pixels
 on its long side. That is already more than the model looks at: the detector sees 224 pixels of
 the whole picture and the landmarks come from a 256-pixel crop around the body. A 48-megapixel
@@ -109,6 +130,9 @@ const task = exportPose(pickedUri, {
 
 const { uri, width, height, posesFound } = await task.result;
 ```
+
+**The live camera does not record.** To get a video of a session with the skeleton on it, record it with
+another camera library, then pass the file to `exportPose()`.
 
 The painting is the same native renderer the live camera uses. There is no JavaScript drawing
 layer and nothing for your app to implement: you pass the colors and thicknesses you would pass
@@ -198,7 +222,7 @@ screen, not on the way out the door.
 
 | Option | Default | Notes |
 | --- | --- | --- |
-| `overlay` | `true` | The same shape `<PoseCamera overlay>` takes. `false` writes an unpainted, size-capped copy |
+| `overlay` | `true` | The same shape `<PoseCamera overlay>` takes, with the same [colors](./reference/pose-camera.md#switches). `false` writes an unpainted, size-capped copy |
 | `maxPoses` | `1` | Up to 5. Every pose found is painted |
 | `minConfidence` | follows `maxPoses` | 0.1 to 1: `0.5` at `maxPoses: 1`, `0.3` above it. See below |
 | `fps` | `10` | Detection samples a second, not output frame rate |

@@ -59,7 +59,8 @@ written when nothing else said anything. Android needs no text: the plugin adds
 
 Downloads land in a `.part` file next to the target and are only renamed into place after the
 checksum matches. An interrupted prebuild leaves a partial file rather than a short one that
-looks complete, and the next run resumes it with a range request instead of starting over.
+looks complete, and the next run resumes it with a range request instead of starting over. A dropped
+connection or a busy server (HTTP 408, 429 or 5xx) is tried three times before the build fails.
 
 A cached file is re-verified on every prebuild, not trusted because it exists. That costs a few
 milliseconds and catches a cache damaged by a full disk or an interrupted copy. If a cached file
@@ -84,11 +85,15 @@ from `lite`: a Redmi Note 12 runs `full` at about 10 fps and `lite` at about 15.
 A cache hit needs no network. A cache miss with no network fails with the URL and cache path
 so you can place the file manually.
 
+**Behind a proxy**, set `NODE_USE_ENV_PROXY=1` next to `HTTPS_PROXY`. Node ignores the proxy without
+it, even where npm uses it. It needs Node 22.21 or newer.
+
 `skipDownload: true` never touches the network at all. On a cache hit it installs as usual; on
 a cache miss it prints a warning and leaves the model files in both native projects as they were,
 so a vendored model already committed to your repo is not deleted by a build that cannot reach
 the CDN. A cached file that fails verification is kept rather than deleted, since this machine
-cannot fetch another, and nothing is installed from it.
+cannot fetch another, and nothing is installed from it. The cache folder does not have to exist or be
+writable.
 
 The rest of the prebuild still runs. The Xcode project is set to reference
 `ios/<App>/Resources/pose_landmarker_<model>.task` and the camera permission is written, so a

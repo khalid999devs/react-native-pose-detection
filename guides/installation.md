@@ -10,10 +10,10 @@ Both platforms are complete.
 | React Native | 0.85+ |
 | Expo SDK | 56+ (dev client or EAS Build) |
 | iOS | 16.4+, which Expo's `ExpoModulesCore` requires from SDK 56 |
-| Android | API 24+ |
+| Android | 9 (API 28)+ to detect. The app installs from 7.0 (API 24) |
 | Architecture | new. React Native 0.82 removed the legacy one, so there is nothing to choose |
 
-**Expo Go is not supported** and never will be. This package contains native code.
+**Expo Go and the web are not supported.** This package contains native code for iOS and Android.
 
 ## Expo
 
@@ -40,6 +40,23 @@ npx expo run:ios       # or run:android
 ```
 
 Full plugin options: [config plugin reference](./reference/config-plugin.md).
+
+### Expo SDK 59 on iOS
+
+SDK 59 is not stable yet, as of 2 January 2027. A new SDK 59 app uses Swift Package Manager on iOS,
+and this package still comes through CocoaPods. Turn CocoaPods on in `app.json` before you run
+prebuild:
+
+```json
+{
+  "expo": {
+    "ios": { "useCocoaPods": true }
+  }
+}
+```
+
+A new bare app on React Native 0.89 has the same default: create it with `--skip-spm`. Apps that
+already exist stay on CocoaPods when you upgrade them, and need no change.
 
 ## Bare React Native
 
@@ -256,6 +273,11 @@ has the full file.
 minSdkVersion = 24
 ```
 
+That is enough to build and install. Detection needs Android 9 (API 28), because MediaPipe's native
+library does. On an older phone the camera preview still runs, `onError` reports
+`DETECTOR_INIT_FAILED` with that reason, and the photo and video functions reject. Set 28 to offer
+your app only to phones that can detect.
+
 The camera permission is **already declared** in this package's manifest and the merger adds it
 to your app. Declaring it again is fine, and worth doing so your own manifest tells the truth
 about what the app uses:
@@ -271,6 +293,45 @@ stops rather than prompting, because when to ask is a product decision.
 
 ```bash
 npx react-native-pose-detection doctor
+```
+
+## What MediaPipe sends to Google
+
+Detection runs on the phone, and this package never sends a picture, a video or a landmark anywhere.
+MediaPipe, the Google library it is built on, does send something.
+[Google's terms](https://developers.google.com/edge/mediapipe/legal/tos) say that it sends Google
+metrics about its performance and use in your app, and that getting your users' consent, where the
+law asks for it, is your job.
+
+From reading the Android library, the figures are:
+
+- your app's ID and version
+- which task ran, and how long it took to start
+- how many frames it handled or dropped, and how long they took
+
+Pictures and landmarks are not among them. On Android the library also adds the `INTERNET` and
+`ACCESS_NETWORK_STATE` permissions to your app. The iOS library contains the same kind of code. We
+have read the libraries, not recorded what they send.
+
+MediaPipe has no setting to turn this off. So include it in your privacy policy, in Google Play's
+Data safety form and in the App Store's privacy answers.
+
+## Working with a coding assistant
+
+The package carries a short skill: how to install it, a rep counter, and the mistakes that compile and
+then do nothing. Any of these links it into your project:
+
+| Your project | Command |
+| --- | --- |
+| Expo | `npx @expo/agent-cli@latest skills:sync` |
+| pnpm 12.11 or later | `pnpm approve` |
+| any other | `npx skills sync` |
+
+Or add one line to the `AGENTS.md` in your project, which needs no tool:
+
+```markdown
+Before writing pose detection code, read
+node_modules/react-native-pose-detection/skills/react-native-pose-detection/SKILL.md
 ```
 
 ## EAS Build

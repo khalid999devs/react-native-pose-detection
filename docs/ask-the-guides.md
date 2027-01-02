@@ -11,7 +11,8 @@ own AI account. The site has no server and pays nothing for it.
 3. The model answers from those sections and ends with a link to the one it used. The link opens that guide beside
    the chat, and the conversation stays where it is.
 
-A reader with no AI account gets a few free answers a day from TensorPass.
+A reader with no AI account gets a few free answers a day from TensorPass. Those questions go to a model provider that
+may train on them, and the open chat says so.
 
 ## The files
 
@@ -32,6 +33,9 @@ The guides themselves stay plain Markdown, so nothing here changes how they read
 
 - **The site key is public.** It names the site and works only on its own address and on localhost.
 - **`panel.css` names classes of the pinned version.** Open the chat and look at it again when that version goes up.
+- **`LOADER_HASH` goes up with the version.** With an old hash the browser refuses the chat's script, and the button
+  opens the site's search instead. Get the new one with
+  `curl -s <the file's URL> | openssl dgst -sha384 -binary | base64`.
 - **The chat loads on demand.** The page fetches it when the reader reaches for the button. Before that it costs one
   small script.
 - **Event handlers stay in the guides.** The chat holds back an answer with code such as `onTrigger={...}`, so the

@@ -38,7 +38,7 @@ onMounted(async () => {
     rel="noreferrer"
   >
     npm
-    <span class="npm-link-count" :class="{ known: downloads }">
+    <span class="npm-link-count" :class="{ known: downloads }" data-nosnippet>
       {{ downloads || '0,000' }}<span class="npm-link-word"> downloads</span>
     </span>
   </a>

@@ -66,7 +66,7 @@ with the GPU idle half the time.
 
 A governed rate never drops below 10 fps for a slow device, because below that the skeleton reads
 as broken; heat and idle may go lower. Low Power Mode on iOS and Battery Saver on Android cap it at
-24.
+24, except under `unrestricted` or with your own `targetFps`.
 
 **An explicit `targetFps`** is capped only by the camera and by what the device can finish at all,
 `capacity(100%)`: feeding MediaPipe faster than it can finish only queues frames behind each other.
@@ -150,6 +150,17 @@ starts throttling. Android 9 and older report no heat at all, so it never acts t
 reporting: `onPerformanceChange` still fires on every change of heat, with `thermalState`, so your
 app can decide for itself.
 
+## Saving battery
+
+For long sessions, use `profile="efficient"`. It runs inference at 15 fps or less, shows the model a
+smaller frame, and slows down at the first sign of heat. We have not measured how much longer the
+battery lasts.
+
+Two switches save more, because they stop work instead of slowing it:
+
+- `detection={false}` between sets: the preview stays and inference stops
+- `active={false}` when the camera is out of view: everything stops
+
 ## Camera geometry
 
 Preview and analysis sizes are fixed for a session. Under the `auto` profile an `auto` preview is
@@ -165,7 +176,7 @@ changes geometry mid-session, so no measurement or heat reading ever restarts th
 1. profile        sets the ceiling, duty, idle and heat rows
 2. targetFps      replaces the governed rate, capped by the camera and the device
 3. heat           serious and critical apply to everything, unless thermalPolicy says otherwise
-4. low power      caps the governed rate at 24
+4. low power      caps the governed rate at 24, never `unrestricted` or your `targetFps`
 ```
 
 So this does exactly what it reads like:

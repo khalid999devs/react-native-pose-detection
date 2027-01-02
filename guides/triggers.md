@@ -100,7 +100,8 @@ type Trigger = {
 { landmarkY: 'leftWrist', below: 'leftShoulder' } // wrist raised past the shoulder
 { landmarkX: 'leftWrist', below: 'nose' }
 
-{ velocityY: 'centerOfMass', above: 0.5 }         // normalized units/sec
+{ velocityY: 'centerOfMass', above: 0.5 }         // moving down, normalized units/sec
+{ velocityY: 'centerOfMass', below: -0.5 }        // moving up
 { velocityX: 'leftWrist', above: 1.2 }            // any joint, or centerOfMass
 { visibility: 'leftAnkle', above: 0.7 }           // gate on tracking quality
 
@@ -109,7 +110,7 @@ type Trigger = {
 ```
 
 `below` and `above` compare numbers, and `y` grows downward: a hand raised above the head is
-`landmarkY` **below** the nose.
+`landmarkY` **below** the nose, and a body moving up has a **negative** `velocityY`.
 
 Conditions describe **a body**, never an activity, that's what keeps them reusable.
 
@@ -134,6 +135,11 @@ checks are deliberately picky:
 - ids must be unique within one camera, and `exit` is required by `emit: 'cycle'` and
   `emit: 'exit'`
 
+It catches a config that is malformed or contradicts itself within one condition. It does not catch a
+well-formed condition that no body can meet: `above: 1` on a `visibility`, `above: 180` or `below: 0` on
+an angle, `between: [10, 90]` with `above: 120`, or two members of an `all` that exclude each other.
+Those render and never fire.
+
 Call [`validateTriggers`](./reference/trigger-schema.md#validation) yourself if you build configs
 at runtime and would rather collect the issues than throw.
 
@@ -151,6 +157,10 @@ enter: { all: [
 ]}
 ```
 
+**Gate a center-of-mass velocity on the ankles.** The point is weighted over the hips, knees and
+ankles that are visible, so it moves when the feet fade out of view, even on a body that stands
+still. Add `{ visibility: 'leftAnkle', above: 0.5 }` and the same for the right.
+
 **Use `bodySpan` for distance independence.** Absolute normalized distances change as the
 subject moves toward or away from the camera; ratios against `bodySpan` don't. That is for your
 own frame math; inside a trigger, compare one joint with another, `below: 'leftShoulder'`, which
@@ -158,10 +168,14 @@ holds at any distance.
 
 **`count` resets on unmount**, not on camera switch. Switching cameras preserves trigger state.
 
+**Changing the list is safe mid-rep.** A trigger with the same `id` and the same settings keeps its
+whole state. The same `id` with different settings keeps only its `count` and starts from idle.
+
 **Multi-person:** with `maxPoses > 1`, triggers evaluate against the primary pose, largest
 bounding box, ties broken by distance from frame center, on both platforms. When a different
-person becomes the largest, velocity and smoothing start over for them rather than measuring a
-jump between two people.
+person becomes the largest, velocity, smoothing and a `minDurationMs` hold start over for them rather
+than measuring a jump between two people. A rep already in progress is not ended, so the new person
+can finish it: keep `maxPoses` at 1 for a counter.
 
 ## When triggers aren't enough
 

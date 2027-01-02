@@ -41,7 +41,8 @@ than starting another.
 built without this package's native module, an Expo Go session for instance, or on Android an app
 with no registered Expo permissions manager, where `requestCameraPermission()` rejects with
 `PERMISSIONS_UNAVAILABLE`. `request()` itself never rejects: a failure resolves with
-`undetermined`, so `granted` stays false, and sets `error`.
+`undetermined`, so `granted` stays false, and sets `error`. In development the error is also printed
+to the console, since code that reads only `granted` renders nothing and shows no reason.
 
 ## The four states
 
@@ -68,6 +69,9 @@ return (
   />
 );
 ```
+
+The hook reads the status again whenever the app comes back to the front, so a permission granted in
+Settings shows up without a restart.
 
 Opening Settings is `Linking.openSettings()` from React Native itself. This package does not wrap
 it: it is not camera-specific and React Native already does it correctly.

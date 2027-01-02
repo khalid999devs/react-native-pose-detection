@@ -7,8 +7,8 @@
 | [`onCameraChange`](#oncamerachange) | switch complete and stable | per switch |
 | [`onPerformanceChange`](#onperformancechange) | the rate, the delegate or the reason for either changed, or heat or Low Power Mode did | rare |
 | [`onTrigger`](#ontrigger) | a trigger transitioned | ~1 per event |
-| [`onPose`](#onpose-and-onposebatch) | frame delivered | 10/s or 30/s |
-| [`onPoseBatch`](#onpose-and-onposebatch) | buffer flushed | 2/s |
+| [`onPose`](#onpose-and-onposebatch) | a frame with a body in it was delivered | 10/s or 30/s |
+| [`onPoseBatch`](#onpose-and-onposebatch) | a batch of frames with a body in them was delivered | 2/s |
 | [`onFramesDropped`](#onframesdropped) | the ring buffer dropped frames | per delivery |
 | [`onLog`](#onlog) | a batch of log entries | ~4/s while logging |
 
@@ -84,7 +84,7 @@ rather than appearing as a new string.
 | `VIDEO_DECODE_FAILED` | ✅ | `detectOnVideo` could not read the source |
 | `CAMERA_SWITCH_FAILED` | ❌ | Rolled back to the previous camera |
 | `GPU_UNAVAILABLE` | ❌ | Fell back to CPU: expect lower frame rates |
-| `DETECTION_FAILED` | ❌ | One frame, or one drained batch, failed; the pipeline continues |
+| `DETECTION_FAILED` | ❌ | One frame or one drained batch failed, or your own frame callback threw; the pipeline continues |
 | `EXPORT_FAILED` | ❌ | `exportPose` could not read, paint or write the file |
 | `EXPORT_CANCELLED` | ❌ | `exportPose` was cancelled; the partial file was deleted |
 
@@ -94,6 +94,9 @@ functions report. One code sits outside it: on Android, `requestCameraPermission
 `PERMISSIONS_UNAVAILABLE` in an app whose Expo modules are not fully installed, see
 [camera permission](./permissions.md). A configuration mistake is a thrown `PoseConfigError`, never
 a code, see [functions → errors](./functions.md#errors).
+
+In development, an error that no `onError` handles is printed to the console, as an error when it is
+fatal and as a warning when it is not. A release build does not print it.
 
 `fatal: false` is normal operation, not a bug. Only `fatal: true` means the camera stopped, or with
 `DETECTOR_INIT_FAILED`, that it runs without detection.
@@ -108,7 +111,11 @@ anyone switching exhaustively.
 here, non-fatally, and keeps draining. A batch whose
 joint count or angle count disagrees with the current props is dropped rather than relabelled:
 attaching the wrong joint names would silently hand you another joint's numbers, and dropping one
-drain is self-healing.
+drain is self-healing. See [when a batch can't be trusted](../data-delivery.md#when-a-batch-cant-be-trusted)
+for the one case this check misses.
+
+It also covers your own code. When `onPose`, `onPoseBatch` or `onFramesDropped` throws, the error is
+printed with its stack and reported here as `onPose threw: …`. The frames after it still arrive.
 
 `INVALID_CONFIG` is never sent. Trigger configs are
 [validated in JavaScript](./trigger-schema.md#validation) during render, and native reads what
@@ -185,7 +192,10 @@ onPoseBatch?: (frames: readonly PoseFrame[]) => void;
 ```
 
 Mutually exclusive, `data.mode` decides which fires. Passing only the wrong one is a no-op and
-warns in development.
+warns in development, and so does passing either with no `data.mode`.
+
+Neither runs for a frame with nobody in it, so the last value stays until somebody is back. To clear
+it, see [nobody in frame](../recipes.md#nobody-in-frame).
 
 A frame's `landmarks` is a `subarray` view into the ArrayBuffer that drain returned, not a copy.
 Nothing is parsed and nothing is allocated per landmark, which is the point. Two things follow.

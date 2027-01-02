@@ -1,0 +1,15 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "react-native-pose-detection",
+  "description": "Real-time human pose detection for React Native and Expo on iOS and Android. A camera view with a native skeleton overlay, 33 MediaPipe landmarks, joint angles, rep counting, and pose detection on photos and videos.",
+  "folders": ["guides"],
+  "excludeFolders": ["guides/.vitepress", "guides/public"],
+  "rules": [
+    "Needs Expo SDK 56 or later, or React Native 0.85 or later with the expo package, and a development build. It does not run in Expo Go or on the web.",
+    "The component opens the camera itself. Do not combine it with react-native-vision-camera or expo-camera on one screen.",
+    "Count reps with the triggers prop and onTrigger. onPose fires only when data.mode is 'throttled' or 'live'.",
+    "The y axis grows downward, so a raised hand is landmarkY below another joint.",
+    "detectOnVideo() and exportPose() return a task. Await detectOnVideo(uri).frames and exportPose(uri).result.",
+    "The overlay, onPose and triggers follow one person, the largest in the frame, whatever maxPoses is."
+  ]
+}

@@ -8,6 +8,8 @@ import { drawing } from './pose.mjs';
 import { searchSections } from './search.mjs';
 
 const DIST = 'https://cdn.jsdelivr.net/npm/@tensorpass/aiconnect-elements@0.1.27/dist';
+// Of aiconnect-loader.js in that version: the browser refuses any other file.
+const LOADER_HASH = 'sha384-LfBunV0NRQO9ussArpAWRGL9xLKZXHkxvSda9r4iTT7TNtZCTKFfo2euZosWCU8p';
 const SITE_KEY = 'tpk_LPOHIeAnfsXuI4nXx822-9xM';
 const SITE = 'https://khalid999devs.github.io';
 const ISSUES = 'https://github.com/khalid999devs/react-native-pose-detection/issues';
@@ -180,6 +182,8 @@ export function mountChat(site) {
 
   const loader = document.createElement('script');
   loader.src = `${DIST}/aiconnect-loader.js`;
+  loader.integrity = LOADER_HASH;
+  loader.crossOrigin = 'anonymous';
   loader.addEventListener('error', () => {
     blocked = true;
   });

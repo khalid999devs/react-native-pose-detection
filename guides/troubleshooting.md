@@ -16,11 +16,19 @@ have told you anything true about a phone.
 
 ## "Native module not found" / blank screen in Expo Go
 
-**Expo Go cannot run this package.** It contains native code. Build a development build:
+**Expo Go cannot run this package**, and neither can the web. It contains native code. In development
+the console says `Cannot find native module 'PoseDetection'` and how to fix it. An app that was not
+built again after the install says the same. Build a development build:
 
 ```bash
 npx expo prebuild && npx expo run:ios     # or run:android
 ```
+
+## A black view, or a preview with no skeleton
+
+In development the reason is in the console: an error that no `onError` handles is printed there. A
+release build prints nothing, so pass [`onError`](./reference/events.md#onerror) and keep what it
+reports.
 
 ## `MODEL_NOT_FOUND`
 
@@ -133,6 +141,12 @@ Expo pod in an app that targets lower, so the first thing to fail is the one tha
 package. Raise `platform :ios` in the Podfile and `IPHONEOS_DEPLOYMENT_TARGET` in the project to
 `16.4`, which this package's podspec declares too.
 
+**`needs-manifest-for-linkage`, or "declares native linkage in its podspec"**, comes from a new Expo SDK 59
+app, which uses Swift Package Manager. React Native 0.89's own template says `Package.swift is missing for library`.
+This package needs CocoaPods: set `ios.useCocoaPods` to `true` in `app.json` and run
+`npx expo prebuild --clean`, or create the bare app with `--skip-spm`. See
+[Expo SDK 59 on iOS](./installation.md#expo-sdk-59-on-ios).
+
 **`compiling for iOS 15.1, but module 'Expo' has a minimum deployment target of iOS 16.4`** is the
 app target still at React Native's 15.1 while the Podfile says 16.4. Raise **General → Minimum
 Deployments** on the app target to 16.4; `npx react-native-pose-detection doctor` checks it.
@@ -157,11 +171,18 @@ it resolves from CocoaPods trunk. See [ADR 0007](../docs/adr/0007-pin-mediapipe-
 
 ## `minSdkVersion` error on Android
 
-MediaPipe requires **API 24+**. In `android/build.gradle`:
+This package builds with `minSdkVersion` 24 or higher. In `android/build.gradle`:
 
 ```groovy
 minSdkVersion = 24
 ```
+
+## No skeleton on Android 7 or 8
+
+Detection needs Android 9 (API 28), because MediaPipe's native library does. On an older phone the
+app installs and the preview runs, and `onError` reports `DETECTOR_INIT_FAILED` with `Pose detection
+needs Android 9 (API 28) or newer`. Updating the package does not change this. Set
+`minSdkVersion = 28` to offer your app only to phones that can detect.
 
 ## App size much larger than documented
 
@@ -231,8 +252,12 @@ The example app does this on its camera screens.
 Firing twice per rep usually means `enter` and `exit` thresholds sit too close together: widen
 the gap and add `debounceMs`. Never firing usually means the joint the condition reads is not
 visible; gate on `{ visibility: joint, above: 0.6 }` to see. The tuning table in
-[what you can build](./recipes.md) covers the rest. A malformed config never fails silently: it throws
-at validation with the path to the problem.
+[what you can build](./recipes.md) covers the rest. A malformed config throws at validation with the
+path to the problem. A well-formed one that no body can meet does not, such as
+`{ visibility: 'nose', above: 1 }`: see [validation](./triggers.md#validation).
+
+Nothing fires when somebody leaves the frame either, because a trigger reads only frames with a body
+in them. See [nobody in frame](./recipes.md#nobody-in-frame).
 
 ## Memory grows over time
 

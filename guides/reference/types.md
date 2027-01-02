@@ -23,7 +23,8 @@ type PoseFrame = {
 **Both platforms produce these**, from one wire format written three times and guarded by a test
 that reads all three. `onPose` delivers them when `data.mode` is `'throttled'` or `'live'`, and
 `onPoseBatch` when it is `'batched'`. Divide a distance by `bodySpan` for a threshold that holds
-whether the person stands near the camera or far from it.
+whether the person stands near the camera or far from it. `bodySpan` is not corrected for the frame's
+shape, so the same person measures longer lying down than standing in a portrait frame.
 
 Every field is `readonly` in the real declaration, dropped above for readability. The same is true
 of the event types in [events](./events.md).
@@ -35,7 +36,8 @@ in `overlay.angles`, and `data.angles`. Nothing else does. Naming a joint as a c
 
 `timestamp` is milliseconds on a monotonic clock, not wall clock. It is the same clock
 `LogEntry.timestamp` uses, so a log line can be matched to the frame that produced it. It marks
-when the pose became known, not when the sensor exposed the frame. A frame from `detectOnVideo`
+when the pose became known, not when the sensor exposed the frame. Live `velocity` is measured
+between exposures, so it does not jump when one inference takes longer than the last. A frame from `detectOnVideo`
 carries its position in the video instead, and one from `detectOnImage` carries 0.
 
 **`NaN` means unknown, and it is never a substitute for a real value.** An angle with a

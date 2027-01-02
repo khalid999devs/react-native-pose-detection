@@ -14,6 +14,12 @@ biggest performance decision you'll make.
 | `throttled` | 20 | intermediate frames dropped | `onPose` |
 | `live` | 60 | none | `onPose` |
 
+Only frames with a body in them are delivered. While nobody is in view, `onPose` and `onPoseBatch` do
+not run, see [nobody in frame](./recipes.md#nobody-in-frame).
+
+`batched` delivers early once 48 frames wait, which is about 1.6 seconds at 30 fps. So a longer
+`flushMs` loses no frames, and does not make the batches longer either.
+
 `mode` is optional and defaults to `'off'`, so a `data` object that only sets `select` or
 `angles` still costs nothing per frame.
 
@@ -38,7 +44,7 @@ default and the cheapest thing this library does.
 **Business logic → triggers.** A rep counter needs to tell JS something once per rep, not thirty
 times a second. See [triggers](./triggers.md).
 
-**Recording or offline analysis → `batched`.** Every frame, no loss, 15× fewer crossings than
+**Recording or offline analysis → `batched`.** Every frame with a body in it, no loss, 15× fewer crossings than
 `live`. This is the mode most people reaching for `live` actually want.
 
 **Driving React state → `throttled`.** 10 Hz is more than enough for anything a human reads.
@@ -151,3 +157,7 @@ props, which happens for one drain after you change `select` or `angles` while f
 buffered. Dropping it is deliberate: the alternative is attaching your new joint names to a
 buffer encoded under the old ones, which silently hands you another joint's numbers. Losing one
 drain is self-healing, mislabelling it is not.
+
+The check compares counts. Swapping `select` or `angles` for another list of the same length can
+therefore pass one delivery with the old joints under the new names. If that matters, ignore the
+first delivery after the swap.

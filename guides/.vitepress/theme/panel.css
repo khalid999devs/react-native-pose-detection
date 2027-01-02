@@ -45,6 +45,11 @@
   text-wrap: pretty;
 }
 
+/* The chat's own line says the first answers are free, and not where the questions go. */
+.aic-panel .aic-free-intro::after {
+  content: ' They go to a model provider that may train on them, so leave private code out.';
+}
+
 /* The first questions, as one list. */
 .aic-panel .aic-suggestions {
   gap: 0;

@@ -143,7 +143,8 @@ type CameraPermission = {
 useCameraPermission(options?: { ask?: boolean }): UseCameraPermission
 ```
 
-The permission as React state, asked for on mount unless `ask` is `false`. It adds `pending`,
+The permission as React state, asked for on mount unless `ask` is `false`, and read again when the app
+comes back to the front. It adds `pending`,
 `request()` and `error` to `CameraPermission`. `error` is set when reading or asking fails, which
 means an incomplete install: an app built without the native module, an Expo Go session for
 instance, or an Android app with no Expo permissions manager. `request()` never rejects: a failure
