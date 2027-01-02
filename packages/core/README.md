@@ -378,6 +378,7 @@ Every guide is also on the searchable **[documentation site](https://khalid999de
 | [Compared with other libraries](https://khalid999devs.github.io/react-native-pose-detection/comparison) | When to choose this one, and when not to |
 | [Performance](https://khalid999devs.github.io/react-native-pose-detection/performance) | Profiles, heat, battery, app size |
 | [Troubleshooting](https://khalid999devs.github.io/react-native-pose-detection/troubleshooting) | Real problems, and the log channel |
+| [Updating](https://khalid999devs.github.io/react-native-pose-detection/updating) | The steps, what a working app may notice, going back |
 
 | Reference | Covers |
 | --- | --- |

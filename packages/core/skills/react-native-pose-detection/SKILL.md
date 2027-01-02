@@ -41,6 +41,14 @@ Bare React Native: follow
 <https://khalid999devs.github.io/react-native-pose-detection/installation.md>. In both, check the result
 with `npx react-native-pose-detection doctor`.
 
+## Update
+
+Before changing the version, read
+<https://khalid999devs.github.io/react-native-pose-detection/updating.md> and the **Upgrading** part of
+every newer version in the changelog, and tell the user what applies to their code. The installed version's
+changelog is `node_modules/react-native-pose-detection/CHANGELOG.md`. Then install, build the native app
+again and run `doctor`. An over-the-air update alone is not enough.
+
 ## Count reps
 
 Use a trigger. It runs natively and sends one event per rep, so `data` stays off.

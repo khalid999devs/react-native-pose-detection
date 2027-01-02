@@ -15,8 +15,12 @@ and 0.2.x up to 0.2.2 detects nothing in a shrunk build.
 
 ### Upgrading
 
-**From 0.2.x:** update, then build the app again, because most fixes are native. Your code does not have
-to change. What a working app may notice:
+**From 0.2.x:** your code does not have to change. No prop, method, type, event or option was removed or
+renamed, and a project that 0.2.2 set up needs no change. Most fixes are native, so build the app again:
+an over-the-air update alone is not enough. The steps, a short check for your app and how to go back are in
+[Updating](https://khalid999devs.github.io/react-native-pose-detection/updating).
+
+What a working app may notice:
 
 - **Velocity is steadier, and slightly different.** It now uses the time between two pictures, not
   between two results. If you tuned a `velocityX` or `velocityY` trigger, try it again. On slow phones
@@ -31,8 +35,10 @@ to change. What a working app may notice:
   With `flushMs` above about 1600, batches come sooner than you asked, where poses used to be lost.
 - **A failed start is tried again** when you change `facing`, `profile` or `resolution`, so `onError` can
   be called a second time.
-- **Errors show up in development.** Without an `onError`, camera errors are printed to the console. An
-  exception in your own `onPose` is printed with its stack and no longer costs the poses after it.
+- **Errors and typos show up in development.** Without an `onError`, camera errors are printed to the
+  console. An exception in your own `onPose` is printed with its stack and no longer costs the poses after
+  it. A misspelled value such as `delegate="GPU"` prints a warning and still means the default, as before.
+  A release build prints none of this.
 - **Google Play offers your app to devices without a back camera.** If yours needs one, declare
   `android.hardware.camera` as required in your own manifest.
 - **`doctor` can fail where it passed before:** in a bare app where Expo modules are not set up, and on
@@ -59,6 +65,7 @@ newer in `android/build.gradle`, which Expo SDK 58 requires.
   start of the next one.
 - `throttled` delivered about 8.5 poses a second at its default of 10.
 - One pose could carry another joint's numbers just after `data.select` changed.
+- A detector that kept failing was not replaced at one or two frames a second.
 
 #### iOS camera
 
@@ -71,6 +78,7 @@ newer in `android/build.gradle`, which Expo SDK 58 requires.
 - The camera comes back after iOS resets its media services. One that cannot run reports
   `CAMERA_START_FAILED`.
 - 1080p failed to start on iPads whose front camera stops at 720p. They now get 720p.
+- `targetFps={7.5}` was ignored, as was any other fraction. It now counts as 7, as on Android.
 - The app could crash when the camera left the screen, or when a prop such as `maxPoses` rebuilt the
   detector, in the middle of a picture.
 
@@ -82,7 +90,7 @@ newer in `android/build.gradle`, which Expo SDK 58 requires.
 - A camera opened in landscape could draw the skeleton beside the body.
 - Low memory while the camera was on screen could end detection for good.
 - Android 7.0 to 8.1 cannot run MediaPipe's detector, although the guides listed them. The app still
-  installs there, and `onError` now says that detection needs Android 9.
+  installs there, and `onError` now says once that detection needs Android 9.
 - `lineWidth: 0` and `pointRadius: 0` still drew a thin line and a dot.
 - The overlay is no longer drawn again for every picture while nobody is in the frame.
 - Turning the phone left the preview sideways on some devices, and the closed screen stayed in memory.
@@ -91,12 +99,15 @@ newer in `android/build.gradle`, which Expo SDK 58 requires.
 
 - iOS: `exportPose` could hang for good on a video with sound.
 - iOS: a video that the front camera saved mirrored was read sideways and exported squashed.
-- HDR videos were exported with washed-out colors. iOS and Android 12 or newer now convert them.
+- HDR videos were exported with washed-out colors. iOS now converts them, and so does Android 12 or newer
+  on phones whose decoder can.
 - Android: an iPhone's Dolby Vision video failed on phones that cannot decode Dolby Vision.
 - Android: a slow start, or a pause to cool down, could end a video with `VIDEO_DECODE_FAILED`.
 - Android: a photo URL that stopped answering blocked every later photo and video. It now fails after 30
   seconds.
 - Android: a path with `#`, `?`, `%` or `:` in the file name failed.
+- Android: the vowel signs of Bangla, Hindi and similar scripts were dropped from an export's file name.
+- Android: a relative `directory` failed with an unclear message. It now says what is accepted, as iOS does.
 - Android: a video larger than the phone can encode is exported smaller, where it used to fail.
 - iOS: `exportPose` looked for a pose less often than `fps` asked.
 - `select: []` returned poses without joints. As on the camera, it now means all of them.
@@ -119,7 +130,10 @@ newer in `android/build.gradle`, which Expo SDK 58 requires.
   `'tomato'`. Eight digits are still read as `#AARRGGBB`.
 - `useCameraPermission` notices when the user allows the camera in Android's Settings and comes back.
 - In development, a console line explains why nothing happens in Expo Go, in an app that was not built
-  again after installing, and with `onPose` but no `data.mode`.
+  again after installing, with `onPose` but no `data.mode`, with a misspelled prop value or joint name, and
+  with an `endMs` that is not after `startMs`.
+- `prebuild` warns about a plugin option it does not know, such as `modle`, where it used to install the
+  default model without a word.
 - A privacy manifest for the iOS code, which Apple asks for.
 - A short skill for coding assistants in `skills/`, which Expo, pnpm and the `skills` tool can link into
   a project. Nothing reads it unless you ask, and it adds nothing to an app.
@@ -197,11 +211,6 @@ straight to 0.2.2. The full details are in the
   the [0.2.0](https://github.com/khalid999devs/react-native-pose-detection/releases/tag/v0.2.0)
   and [0.2.1](https://github.com/khalid999devs/react-native-pose-detection/releases/tag/v0.2.1)
   notes.
-
-### Tested
-
-Built from the packed package, on both platforms: new Expo apps on SDK 56, 57 and 58, and new bare
-apps on React Native 0.85, 0.86 and 0.88. The SDK 59 beta builds too.
 
 ### Changed
 
@@ -291,11 +300,6 @@ these first.
   replacing the global level.
 - **Android `delegate="auto"`** starts on the CPU and moves to the GPU once it is ready, so
   `onReady` reports `'CPU'` and `onPerformanceChange` reports the move with reason `'delegate'`.
-
-### Tested
-
-Built from the packed package, on both platforms: new Expo apps on SDK 56, 57 and 58, and new bare
-apps on React Native 0.85, 0.86 and 0.88. The SDK 59 beta builds too.
 
 ### Changed
 
