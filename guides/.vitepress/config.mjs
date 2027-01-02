@@ -7,6 +7,7 @@ import path from 'node:path';
 
 const REPOSITORY = 'https://github.com/khalid999devs/react-native-pose-detection';
 const SITE = 'https://khalid999devs.github.io/react-native-pose-detection/';
+const AUTHOR = { name: 'Khalid Ahammed', url: 'https://khalidahammed.com' };
 const RAW = 'https://raw.githubusercontent.com/khalid999devs/react-native-pose-detection/main/';
 const IMAGE = `${SITE}cover.png`;
 
@@ -240,6 +241,7 @@ function aboutPackage(description) {
     description,
     url: SITE,
     image: IMAGE,
+    author: { '@type': 'Person', ...AUTHOR },
     codeRepository: REPOSITORY,
     programmingLanguage: ['TypeScript', 'Swift', 'Kotlin'],
     runtimePlatform: 'React Native',
@@ -405,7 +407,8 @@ export default {
       text: 'Edit this page on GitHub',
     },
     footer: {
-      message: 'MIT licensed. Built from the guides in the repository.',
+      message: `Developed with love by <a href="${AUTHOR.url}">${AUTHOR.name}</a>`,
+      copyright: 'Free and open source, MIT licensed',
     },
   },
 };
