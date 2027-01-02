@@ -7,8 +7,9 @@ import ReactAppDependencyProvider
 // factory never registers them, so every Expo module is missing at runtime. `npx expo prebuild`
 // writes the same thing; a bare app writes it by hand. The Android side is `MainApplication.kt`.
 @main
-class AppDelegate: ExpoAppDelegate {
+class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
   var window: UIWindow?
+  let reactNativeFactoryModuleName = "PoseExampleBare"
 
   var reactNativeDelegate: ExpoReactNativeFactoryDelegate?
   var reactNativeFactory: RCTReactNativeFactory?
@@ -24,24 +25,8 @@ class AppDelegate: ExpoAppDelegate {
     reactNativeDelegate = delegate
     reactNativeFactory = factory
 
-    window = UIWindow(frame: UIScreen.main.bounds)
-    factory.startReactNative(
-      withModuleName: "PoseExampleBare",
-      in: window,
-      launchOptions: launchOptions
-    )
-
+    // `SceneDelegate` opens the window and starts React Native.
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
-  }
-
-  // Deep links, including the diagnostics launch, reach React Native's Linking through here.
-  override func application(
-    _ app: UIApplication,
-    open url: URL,
-    options: [UIApplication.OpenURLOptionsKey: Any] = [:]
-  ) -> Bool {
-    return super.application(app, open: url, options: options)
-      || RCTLinkingManager.application(app, open: url, options: options)
   }
 }
 
