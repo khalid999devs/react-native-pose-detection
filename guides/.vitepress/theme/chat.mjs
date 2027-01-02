@@ -22,7 +22,7 @@ const SYSTEM = [
   'Start with the answer itself. Keep it short, in plain words, and show code only from the guides.',
   'End with one link to the guide section you used, with its title as the words of the link.',
   // The chat holds back an answer with an event handler in a tag, so that code stays in the guide.
-  'Never write an event handler prop inside a tag, such as onTrigger={...}. Show the other props, name the handler in a sentence and say that the guide has the full example.',
+  'Show the configuration as a code block, such as the triggers array or the data object. Leave event handler props such as onTrigger={...} out of every tag, and describe them in words instead, for example: "Add an onTrigger handler and read the rep count from e.count."',
 ].join(' ');
 
 // Shown in place of an answer the chat holds back.
@@ -41,7 +41,7 @@ const LINK_HOSTS = [
   'ai.google.dev',
 ];
 
-const QUESTIONS = {
+export const QUESTIONS = {
   '/': ['How do I count squats?', 'Does it run in Expo Go?', 'How do I read a pose from a photo?'],
   '/installation': [
     'Does it run in Expo Go?',
@@ -170,7 +170,7 @@ export function mountChat(site) {
     if (detail.open) return;
     // The button that opens the chat is back, and the keyboard goes back to it.
     await nextTick();
-    document.querySelector('.ask-button, .ask-hero-bar')?.focus({ preventScroll: true });
+    document.querySelector('.ask-button, .ask-bar')?.focus({ preventScroll: true });
   });
   showQuestions(location.pathname);
   document.body.append(chat);
@@ -210,4 +210,24 @@ export async function openChat() {
   chat.setAttribute('open', '');
   await customElements.whenDefined(chat.localName);
   chatOpen.value = chat.hasAttribute('open');
+  // On a phone the keyboard would cover the sample questions.
+  if (matchMedia('(pointer: fine)').matches) (await inPanel('textarea'))?.focus();
+}
+
+/** Opens the chat and asks one of the sample questions, by pressing the panel's own button for it. */
+export async function askQuestion(question) {
+  await openChat();
+  if (!blocked) (await inPanel('button', question))?.click();
+}
+
+// The panel draws itself some time after it opens.
+async function inPanel(selector, words) {
+  for (let tries = 0; tries < 60; tries += 1) {
+    const found = [...(chat.shadowRoot?.querySelectorAll(selector) ?? [])].find(
+      (node) => !words || node.textContent.trim() === words,
+    );
+    if (found) return found;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  return undefined;
 }

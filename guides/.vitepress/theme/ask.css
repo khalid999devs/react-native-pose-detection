@@ -60,122 +60,6 @@
   --aic-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
 }
 
-/* The camera view at the top of the home page. */
-.ask-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 250px;
-  overflow: hidden;
-  margin-bottom: 40px;
-  border-radius: 24px;
-  background: var(--ask-band);
-  color: #eef3f8;
-}
-
-.ask-hero-words {
-  align-self: center;
-  padding: 40px 0 40px 40px;
-}
-
-.ask-hero h2 {
-  font-size: 34px;
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-}
-
-.ask-hero p {
-  max-width: 34ch;
-  margin-top: 12px;
-  color: #a9b6c7;
-  font-size: 16px;
-  line-height: 1.5;
-}
-
-.ask-hero-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  max-width: 380px;
-  min-height: 56px;
-  margin-top: 26px;
-  padding: 6px 6px 6px 20px;
-  border-radius: 16px;
-  background: #ffffff;
-  color: #556070;
-  font-size: 16px;
-  font-weight: 500;
-  text-align: left;
-  transition: box-shadow 180ms ease;
-}
-
-.ask-hero-bar svg {
-  flex: none;
-  box-sizing: content-box;
-  padding: 12px;
-  border-radius: 12px;
-  background: var(--ask-cyan);
-  color: var(--ask-night);
-}
-
-.ask-hero-bar:hover {
-  box-shadow: 0 0 0 4px rgba(0, 229, 255, 0.28);
-}
-
-.ask-hero-bar:focus-visible,
-.ask-button:focus-visible {
-  outline: 3px solid var(--ask-cyan);
-  outline-offset: 3px;
-}
-
-.ask-hero-stage {
-  position: relative;
-  align-self: end;
-  padding-top: 24px;
-}
-
-.ask-hero-stage > svg {
-  display: block;
-  width: 100%;
-  height: 290px;
-}
-
-.ask-hero-angle {
-  fill: #a9b6c7;
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.ask-hero-angle.inside {
-  fill: var(--ask-cyan);
-}
-
-.ask-hero-hud {
-  position: absolute;
-  top: 24px;
-  right: 24px;
-  margin: 0;
-  text-align: right;
-}
-
-.ask-hero-hud dt {
-  color: #8493a6;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.2;
-}
-
-.ask-hero-hud dd {
-  margin: 0;
-  font-size: 34px;
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-}
-
 /* The way in from every other page. */
 .ask-button {
   position: fixed;
@@ -212,64 +96,6 @@
 }
 
 @media (max-width: 640px) {
-  .ask-hero {
-    grid-template: auto 1fr auto / minmax(0, 1fr) 132px;
-    margin-bottom: 32px;
-  }
-
-  .ask-hero-words {
-    display: contents;
-  }
-
-  .ask-hero h2 {
-    grid-column: 1;
-    padding: 28px 0 0 24px;
-    font-size: 28px;
-  }
-
-  .ask-hero p {
-    grid-column: 1;
-    padding-left: 24px;
-    font-size: 15px;
-  }
-
-  .ask-hero-stage {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    padding-top: 58px;
-  }
-
-  .ask-hero-stage > svg {
-    height: 150px;
-  }
-
-  .ask-hero-angle {
-    font-size: 17px;
-  }
-
-  /* The count and its label share a line, above the figure's head. */
-  .ask-hero-hud {
-    top: 26px;
-    right: 20px;
-  }
-
-  .ask-hero-hud div {
-    display: flex;
-    align-items: baseline;
-    gap: 7px;
-  }
-
-  .ask-hero-hud dd {
-    font-size: 24px;
-  }
-
-  .ask-hero-bar {
-    grid-column: 1 / -1;
-    width: auto;
-    max-width: none;
-    margin: 20px 16px 16px;
-  }
-
   .ask-button {
     right: 16px;
     bottom: max(16px, env(safe-area-inset-bottom));
@@ -277,8 +103,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ask-button,
-  .ask-hero-bar {
+  .ask-button {
     transition: none;
   }
 

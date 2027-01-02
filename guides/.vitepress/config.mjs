@@ -223,6 +223,7 @@ export default {
       'meta',
       { name: 'google-site-verification', content: 'a4I3azigiyEuCmLprLB-DcH2DT_7onAR-fMiwVkEJzU' },
     ],
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/react-native-pose-detection/icon.svg' }],
     ['meta', { name: 'theme-color', content: '#0B1220' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:site_name', content: NAME }],
@@ -232,7 +233,13 @@ export default {
   ],
 
   markdown: {
-    config: (md) => repositoryLinks(md),
+    config: (md) => {
+      repositoryLinks(md);
+      // theme/Home.vue is the site's first page. This one is the same index for GitHub.
+      md.core.ruler.push('home', (state) => {
+        if (/^(README|index)\.md$/.test(state.env.relativePath ?? '')) state.tokens = [];
+      });
+    },
   },
 
   transformPageData(pageData, { siteConfig }) {
@@ -240,6 +247,7 @@ export default {
       pageData.title = HOME_TITLE;
       pageData.titleTemplate = false;
       pageData.description = HOME_DESCRIPTION;
+      pageData.frontmatter.layout = 'home';
       return;
     }
     if (TITLES[pageData.relativePath]) {

@@ -3,7 +3,7 @@ import { useRoute, useRouter, withBase } from 'vitepress';
 import DefaultTheme from 'vitepress/theme';
 import { computed, onMounted, watch } from 'vue';
 import AskButton from './AskButton.vue';
-import AskHero from './AskHero.vue';
+import Home from './Home.vue';
 import { mountChat, showQuestions } from './chat.mjs';
 
 const { Layout } = DefaultTheme;
@@ -19,8 +19,8 @@ onMounted(() => {
 
 <template>
   <Layout>
-    <template #doc-before>
-      <AskHero v-if="home" />
+    <template #home-hero-before>
+      <Home />
     </template>
     <template #layout-bottom>
       <AskButton v-if="!home" />
