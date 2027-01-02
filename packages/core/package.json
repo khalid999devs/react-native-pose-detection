@@ -1,6 +1,6 @@
 {
   "name": "react-native-pose-detection",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "type": "commonjs",
   "description": "Real-time pose detection and pose estimation for React Native and Expo. Camera view with skeleton overlay, 33 landmarks, joint angles and rep counting on iOS and Android, powered by MediaPipe.",
   "main": "build/index.js",

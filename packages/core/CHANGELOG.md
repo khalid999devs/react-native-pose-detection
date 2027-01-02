@@ -4,7 +4,7 @@ All notable changes to this package are documented here. Versions follow
 [semantic versioning](https://semver.org), and every published version is an annotated `v*` tag
 on the commit that was published.
 
-## Unreleased
+## 0.2.3
 
 Expo SDK 58 and React Native 0.88 support, detection that works in shrunk Android release builds, and
 fixes from a check of the whole package: camera, engine, photos and videos, and the setup tool. Nothing
@@ -71,7 +71,8 @@ newer in `android/build.gradle`, which Expo SDK 58 requires.
 - The camera comes back after iOS resets its media services. One that cannot run reports
   `CAMERA_START_FAILED`.
 - 1080p failed to start on iPads whose front camera stops at 720p. They now get 720p.
-- A rare crash when the view was removed right after a pause or a resume.
+- The app could crash when the camera left the screen, or when a prop such as `maxPoses` rebuilt the
+  detector, in the middle of a picture.
 
 #### Android camera
 

@@ -1895,7 +1895,7 @@ PODS:
     - React-utils (= 0.88.2)
     - ReactNativeDependencies
   - ReactNativeDependencies (0.88.2)
-  - ReactNativePoseDetection (0.2.2):
+  - ReactNativePoseDetection (0.2.3):
     - ExpoModulesCore
     - MediaPipeTasksVision (= 0.10.35)
   - SocketRocket (0.7.1):
@@ -2322,7 +2322,7 @@ SPEC CHECKSUMS:
   ReactCodegen: a4cbd7ceef995aa060978e63498c034f7c460298
   ReactCommon: e82bb452445a5cd69894437db86bfa6730ea1e0a
   ReactNativeDependencies: fdca3950d3fa317e8fc97d7690e9385aacd44720
-  ReactNativePoseDetection: 635da9d75deba1a75156d21d47feedbc8464b873
+  ReactNativePoseDetection: 264e895e241b6bb7eeb655759a92d738dc825b98
   SocketRocket: 37aec555668fb852ec12e3c0de59a86ca58f0871
   Yoga: d1c536142c5ff8ec8cd856ab2a7c227a1d875c8e
 
