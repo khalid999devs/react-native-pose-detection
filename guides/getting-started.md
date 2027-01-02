@@ -43,11 +43,12 @@ In `app.json`:
 
 ```bash
 npx expo prebuild
-npx expo run:ios       # or run:android
+npx expo run:ios --device       # or run:android --device
 ```
 
 `npx expo start` opens Expo Go, which cannot run this package. `run:ios` and `run:android` build your
-own app and start the development server too.
+own app and start the development server too. `--device` lets you pick your phone. Use a real one:
+the iOS Simulator has no camera.
 
 The plugin downloads the selected model, verifies its checksum, caches it, and copies it into
 both native projects. Nothing is committed to your repo.
