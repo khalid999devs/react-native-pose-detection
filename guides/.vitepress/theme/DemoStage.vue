@@ -86,7 +86,9 @@ onMounted(() => {
     visible = isIntersecting;
     run();
   });
-  watcher.observe(stage.value);
+  // The page finishes loading first, so a slow phone never waits for the demo.
+  const whenIdle = window.requestIdleCallback ?? ((next) => setTimeout(next, 300));
+  whenIdle(() => stage.value && watcher.observe(stage.value), { timeout: 2000 });
 });
 
 onBeforeUnmount(() => {
@@ -124,7 +126,7 @@ onBeforeUnmount(() => {
 
     <div class="stage-body">
       <div class="stage-code">
-        <CodeLines :lines="code" :lit="lit" />
+        <CodeLines :lines="code" :lit="lit" label="The rule, and the camera that runs it" />
         <p class="stage-event" :class="{ fresh: state.count && !state.inside }">
           <template v-if="state.count">
             onTrigger <b>count: {{ state.count }}</b>

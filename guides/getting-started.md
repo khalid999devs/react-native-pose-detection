@@ -18,7 +18,9 @@ Use a [development build](https://docs.expo.dev/develop/development-builds/intro
 
 ## Install
 
-Follow one of the two, Expo or bare.
+Follow one of the two, Expo or bare. If you use a coding agent,
+[copy this prompt](https://khalid999devs.github.io/react-native-pose-detection/#agent) and it does these
+steps for you.
 
 ### Expo
 

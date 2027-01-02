@@ -323,6 +323,12 @@ Data safety form and in the App Store's privacy answers.
 
 ## Working with a coding assistant
 
+The quickest way is to let it do the setup:
+[copy the prompt on the first page](https://khalid999devs.github.io/react-native-pose-detection/#agent) and
+paste it into the agent you use. It holds the steps, a rep counter and the common mistakes. Every guide is
+also plain Markdown, listed in
+[llms.txt](https://khalid999devs.github.io/react-native-pose-detection/llms.txt).
+
 The package carries a short skill: how to install it, a rep counter, and the mistakes that compile and
 then do nothing. Any of these links it into your project:
 

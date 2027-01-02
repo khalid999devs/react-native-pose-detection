@@ -2,13 +2,15 @@
 // nothing from VitePress, so no dependency is added: `npx vitepress@1.6.4 dev guides`. Links that
 // leave guides/ are rewritten to GitHub, so they work in both places.
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const REPOSITORY = 'https://github.com/khalid999devs/react-native-pose-detection';
 const SITE = 'https://khalid999devs.github.io/react-native-pose-detection/';
-const IMAGE = `https://raw.githubusercontent.com/khalid999devs/react-native-pose-detection/main/ss/export-frame.png`;
+const RAW = 'https://raw.githubusercontent.com/khalid999devs/react-native-pose-detection/main/';
+const IMAGE = `${SITE}cover.png`;
 
+const BASE = '/react-native-pose-detection/';
 const NAME = 'React Native Pose Detection';
 // The exact package name first, because that is what people search for.
 const HOME_TITLE = 'react-native-pose-detection: React Native and Expo docs';
@@ -113,9 +115,7 @@ function repositoryLinks(md) {
     if (!url) return;
     token.attrSet(
       attribute,
-      attribute === 'src'
-        ? url.replace(`${REPOSITORY}/blob/main/`, IMAGE.replace('ss/export-frame.png', ''))
-        : url,
+      attribute === 'src' ? url.replace(`${REPOSITORY}/blob/main/`, RAW) : url,
     );
   };
   md.core.ruler.after('inline', 'repository-links', (state) => {
@@ -206,12 +206,70 @@ function writeMarkdown({ srcDir, outDir, pages, site }) {
   writeFileSync(path.join(outDir, 'llms.txt'), [SUMMARY, ...lists].join('\n'));
 }
 
+const LANGUAGES = {
+  bash: 'Terminal',
+  sh: 'Terminal',
+  ts: 'TypeScript',
+  tsx: 'TSX',
+  json: 'JSON',
+  xml: 'XML',
+  groovy: 'Gradle',
+  kotlin: 'Kotlin',
+  swift: 'Swift',
+  ruby: 'Ruby',
+  markdown: 'Markdown',
+  text: 'Text',
+};
+
+/** Names a code block's language in full. */
+function languageNames(md) {
+  const { fence } = md.renderer.rules;
+  md.renderer.rules.fence = (...args) =>
+    fence(...args).replace(
+      /(<span class="lang">)(\w+)/,
+      (all, tag, id) => tag + (LANGUAGES[id] ?? id),
+    );
+}
+
+/** The package as structured data, for search engines. */
+function aboutPackage(description) {
+  return JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareSourceCode',
+    name: 'react-native-pose-detection',
+    description,
+    url: SITE,
+    image: IMAGE,
+    codeRepository: REPOSITORY,
+    programmingLanguage: ['TypeScript', 'Swift', 'Kotlin'],
+    runtimePlatform: 'React Native',
+    license: 'https://opensource.org/license/mit',
+    sameAs: 'https://www.npmjs.com/package/react-native-pose-detection',
+  });
+}
+
+/** The search box and its index, fetched once a page is idle. They would otherwise wait for the first press. */
+function prefetchSearch({ outDir }) {
+  const links = readdirSync(path.join(outDir, 'assets/chunks'))
+    .filter((file) => /^(VPLocalSearchBox|@localSearchIndexroot)\./.test(file))
+    .map(
+      (file) => `<link rel="prefetch" as="script" crossorigin href="${BASE}assets/chunks/${file}">`,
+    );
+  if (links.length !== 2)
+    throw new Error(`The search chunks have new names: found ${links.length} of 2`);
+  for (const file of readdirSync(outDir, { recursive: true })) {
+    if (!file.endsWith('.html')) continue;
+    const page = path.join(outDir, file);
+    writeFileSync(page, readFileSync(page, 'utf8').replace('</head>', `${links.join('')}</head>`));
+  }
+}
+
 export default {
   title: NAME,
   titleTemplate: `:title · ${NAME}`,
   description: HOME_DESCRIPTION,
   lang: 'en-US',
-  base: '/react-native-pose-detection/',
+  base: BASE,
   cleanUrls: true,
   lastUpdated: true,
   // The guides index is the home page, so the site and the GitHub folder open on the same page.
@@ -223,18 +281,29 @@ export default {
       'meta',
       { name: 'google-site-verification', content: 'a4I3azigiyEuCmLprLB-DcH2DT_7onAR-fMiwVkEJzU' },
     ],
-    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/react-native-pose-detection/icon.svg' }],
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: `${BASE}icon.svg` }],
     ['meta', { name: 'theme-color', content: '#0B1220' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:site_name', content: NAME }],
     ['meta', { property: 'og:image', content: IMAGE }],
+    ['meta', { property: 'og:image:width', content: '1200' }],
+    ['meta', { property: 'og:image:height', content: '630' }],
+    [
+      'meta',
+      {
+        property: 'og:image:alt',
+        content: 'A phone counting squats with the skeleton drawn on the person',
+      },
+    ],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
     ['meta', { name: 'twitter:image', content: IMAGE }],
   ],
 
   markdown: {
+    codeCopyButtonTitle: 'Copy the code',
     config: (md) => {
       repositoryLinks(md);
+      languageNames(md);
       // theme/Home.vue is the site's first page. This one is the same index for GitHub.
       md.core.ruler.push('home', (state) => {
         if (/^(README|index)\.md$/.test(state.env.relativePath ?? '')) state.tokens = [];
@@ -274,10 +343,16 @@ export default {
       ['meta', { name: 'twitter:title', content: title }],
       ['meta', { name: 'twitter:description', content: description }],
       ['link', { rel: 'alternate', type: 'text/markdown', href: SITE + pageData.relativePath }],
+      ...(url === SITE
+        ? [['script', { type: 'application/ld+json' }, aboutPackage(description)]]
+        : []),
     ];
   },
 
-  buildEnd: writeMarkdown,
+  buildEnd(site) {
+    writeMarkdown(site);
+    prefetchSearch(site);
+  },
 
   themeConfig: {
     siteTitle: NAME,

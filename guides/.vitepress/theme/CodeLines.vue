@@ -1,8 +1,14 @@
 <script setup>
 // Code that changes while the page runs, which the site's own highlighter cannot color.
 import { computed } from 'vue';
+import CopyButton from './CopyButton.vue';
 
-const props = defineProps({ lines: Array, lit: { type: Number, default: -1 } });
+const props = defineProps({
+  lines: Array,
+  name: String,
+  label: String,
+  lit: { type: Number, default: -1 },
+});
 
 const TOKEN =
   /('[^']*')|(\b\d+\b)|(<\/?[A-Z]\w*|\/>)|(\b(?:import|from|export|default|function|const|if|return|null|await)\b)|(\b(?:\w+(?==|:)))/g;
@@ -23,10 +29,16 @@ const rows = computed(() => props.lines.map(parts));
 </script>
 
 <template>
-  <pre class="code" tabindex="0"><code><span
-    v-for="(row, i) in rows"
-    :key="i"
-    class="code-line"
-    :class="{ lit: i === lit }"
-  ><span v-for="([kind, text], j) in row" :key="j" :class="kind && `code-${kind}`">{{ text }}</span>{{ '\n' }}</span></code></pre>
+  <div class="code-block">
+    <div v-if="name" class="code-bar">
+      <span>{{ name }}</span>
+      <CopyButton :text="lines.join('\n')" label="Copy the code" />
+    </div>
+    <pre class="code" tabindex="0" role="region" :aria-label="label"><code><span
+      v-for="(row, i) in rows"
+      :key="i"
+      class="code-line"
+      :class="{ lit: i === lit }"
+    ><span v-for="([kind, text], j) in row" :key="j" :class="kind && `code-${kind}`">{{ text }}</span>{{ '\n' }}</span></code></pre>
+  </div>
 </template>

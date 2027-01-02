@@ -26,6 +26,8 @@ Everything is in `guides/.vitepress/theme/`.
 | `Home.vue`, `AskButton.vue` | The two ways in, on the home page and on every other page |
 | `ask.css`, `home.css`, `panel.css` | The colors the site and the chat share, the home page, and the look of the open chat |
 | `DemoStage.vue`, `CodeLines.vue` | The home page's demo: a trigger, and a phone that runs it |
+| `Features.vue` | The home page's features, each drawn from the library's own numbers |
+| `AgentPrompt.vue`, `prompt.data.mjs` | The setup prompt for a coding agent, made from the skill in the package |
 | `pose.mjs`, `PoseFigure.vue` | The figure and its movements. Each one is counted by the rule the demo shows |
 
 The guides themselves stay plain Markdown, so nothing here changes how they read on GitHub.
@@ -41,6 +43,6 @@ The guides themselves stay plain Markdown, so nothing here changes how they read
   text out. A new guide goes in both, through the sidebar in `config.mjs`.
 - **The chat loads on demand.** The page fetches it when the reader reaches for the button. Before that it costs one
   small script.
-- **Event handlers stay in the guides.** The chat holds back an answer with code such as `onTrigger={...}`, so the
-  instructions ask the model to describe the handler in words.
+- **Event handlers stay in the guides.** The chat holds back an answer with code such as `onTrigger={...}` in a tag.
+  `withoutHandlers` takes them out of what the model reads, and the instructions ask for them in words.
 - **`keepTyping` in `chat.mjs` is a workaround.** Without it, "/" in a question opens the site's own search.
