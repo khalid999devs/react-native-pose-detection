@@ -113,6 +113,21 @@ run on an iPhone and on an Android phone: the sweep in `scripts/device-diagnosti
     on the first movement.
   - **Why it waits:** the idle search already slows down when nobody is in frame. Measure
     `efficient` on a phone before adding a second slowdown.
+- [ ] **PERF-16 · P2 · Stop the camera's frames while detection is off.**
+  - **Today:** with `detection={false}`, or when the phone is too hot, frames still arrive and are
+    thrown away. On Android, CameraX converts each one to RGBA first.
+  - **Fix:** detach the analyzer while nothing is fed (`camera.setAnalyzer(null)`, and
+    `setAnalyzerEnabled(false)` on iOS). It must stay attached during a camera switch, which waits for
+    the first frame of the new lens.
+  - **Check:** CPU time of the process on a phone over 60 s with detection off, before and after. Worth
+    it from 2% of a core. The `detection-toggle` and `switch-camera` scenarios must pass.
+- [ ] **PERF-17 · P2 · iOS: keep the landmarker between two camera screens.**
+  - **Today:** Android parks it in `DetectorCache` for a minute, and iOS builds a new one for each view.
+  - **Check:** time from mount to `onReady` in the `remount` scenario, and memory after its 50 cycles.
+    The landmarker must still be released only after its last frame is answered
+    (`PoseDetector.retire`).
+  - **Already tried:** building it while the camera opens, as Android does. On an iPhone 15 `onReady`
+    came after 664 ms instead of 677 ms (median of 9), so the change was dropped.
 - [ ] **IDEA-7 · P2 · [#25](https://github.com/khalid999devs/react-native-pose-detection/issues/25) · Draw the Android overlay on its own surface.**
   - **Why:** each overlay redraw costs about 5 ms of RenderThread time. It also slows inference by
     about 9 ms a frame, because the window's GPU composition competes with the model.
@@ -133,6 +148,7 @@ run on an iPhone and on an Android phone: the sweep in `scripts/device-diagnosti
     - Clearing the overlay when the pose is lost, and redrawing it on config changes.
     - A visual check that it lines up with the View overlay.
     - Memory for a full-screen buffer.
+    - The container's own black background removed in the same change: PreviewView already paints one.
   - Planned alongside IDEA-8 in [features.md](./features.md), which redraws more often.
 
 ## Measure on a device
@@ -163,3 +179,10 @@ Assumptions in the code that nobody has measured yet.
   time go back. After a switch to a lens with an older clock, time moves 1 ms a frame, and a hidden joint
   stays visible for many frames. Log `SENSOR_INFO_TIMESTAMP_SOURCE` for each lens. No phone with two
   different values is known. If one is found, start the landmarker's time over on a switch.
+- [ ] **INV-13 · Whether resting between frames slows a mid-range GPU.** Under `auto` the GPU is busy at
+  most 85% of the time. Some phones then lower its clock, so inference takes longer and the rate drops
+  again. Compare `p50InferenceMs` after two minutes under `auto` and under `unrestricted`, each from a
+  cool start with a person in view. Act if `auto` is more than 10% slower.
+- [ ] **INV-14 · Whether the 1080p preview slows a weak GPU.** `auto` picks it by memory, not by GPU.
+  Compare `p50InferenceMs` with `resolution="720p"` and `"1080p"` on a budget phone with 6 GB. Act from
+  5%.

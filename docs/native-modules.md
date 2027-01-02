@@ -235,9 +235,10 @@ Google does not publish every version to CocoaPods, so iOS choices are narrower 
   handed the picture upside down.
 - LIVE_STREAM on Android copies every frame back into a new bitmap for the result listener, which
   is why the camera path there uses VIDEO mode and answers each frame in place.
-- Landmarker construction is expensive, first inference can stall for seconds. It is built while
-  the camera opens and warmed up on a blank frame before the analyzer can reach it: warmed up after
-  the first camera frame instead, the blank frame ended the track that frame had started.
+- Landmarker construction is expensive, first inference can stall for seconds. It is built
+  off the main thread, on Android while the camera opens and on iOS once it is open, and warmed up on
+  a blank frame before the analyzer can reach it: warmed up after the first camera frame instead, the
+  blank frame ended the track that frame had started.
 - GPU delegate success is verified by a successful first inference, not by construction alone. On
   Android that inference is the warm-up of the landmarker that is kept, so no second one is built.
 - Android builds on `DetectorCache`'s thread, not the analysis thread, so `auto` can answer frames

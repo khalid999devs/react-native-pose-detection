@@ -26,7 +26,7 @@ a VisionCamera adapter, planned for a later release, a ~200-line addition instea
 ```text
 CameraX ImageAnalysis (RGBA_8888, KEEP_ONLY_LATEST)   ┐
 AVCaptureVideoDataOutput (discardsLateVideoFrames)    ┘
-        ↓  zero copy, downscaled to analysisResolution
+        ↓  at analysisResolution; copied once on iOS, twice on Android
 MediaPipe PoseLandmarker, verified GPU → CPU fallback
   Android: VIDEO, answered on the analysis thread before the next frame is taken;
            `auto` starts on the CPU and the GPU takes over once built (DetectorCache, StartPlan)
