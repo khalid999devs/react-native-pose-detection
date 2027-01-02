@@ -1,4 +1,5 @@
 import { getNativeModule } from './native';
+import { toNativeOverlay } from './native/overlay';
 import type { OverlayConfig } from './types/camera';
 import { assertValidFileOptions } from './validation';
 
@@ -63,7 +64,11 @@ export function exportPose(uri: string, options?: ExportOptions): ExportTask {
   const taskId = nextTaskId;
   nextTaskId += 1;
 
-  const { onProgress, ...rest } = options ?? {};
+  const { onProgress, overlay, ...rest } = options ?? {};
+  const nativeOptions = {
+    ...rest,
+    ...(overlay === undefined ? {} : { overlay: toNativeOverlay(overlay) }),
+  };
   // A callback cannot cross to native, so progress comes back as an event keyed by task id.
   const subscription = onProgress
     ? module.addListener('onExportProgress', (event: { taskId: number; progress: number }) => {
@@ -72,7 +77,7 @@ export function exportPose(uri: string, options?: ExportOptions): ExportTask {
     : null;
 
   const result = module
-    .exportPose(uri, rest as Record<string, unknown>, taskId)
+    .exportPose(uri, nativeOptions, taskId)
     .finally(() => subscription?.remove());
 
   return {

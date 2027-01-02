@@ -63,6 +63,8 @@ function nativeOptions(
   // onProgress is a JavaScript callback and cannot cross. Progress arrives as an event instead.
   const rest = { ...((options ?? {}) as VideoOptions) };
   delete rest.onProgress;
+  // As on the camera, an empty list narrows nothing.
+  if (rest.select?.length === 0) delete rest.select;
   const smoothing = resolveSmoothing(rest.smoothing, rest.maxPoses);
   return { ...rest, smoothing, angles: angleJoints.length > 0, angleJoints: [...angleJoints] };
 }

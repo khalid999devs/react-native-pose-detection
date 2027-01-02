@@ -67,9 +67,9 @@ export type PoseCameraProps = {
   onCameraChange?: (event: CameraChangeEvent) => void;
   onPerformanceChange?: (event: PerformanceEvent) => void;
   onTrigger?: (event: TriggerEvent) => void;
-  /** Fires when `data.mode` is `'throttled'` or `'live'`. */
+  /** Fires when `data.mode` is `'throttled'` or `'live'`, only for frames with a body in them. */
   onPose?: (frame: PoseFrame) => void;
-  /** Fires when `data.mode` is `'batched'`. */
+  /** Fires when `data.mode` is `'batched'`, only with frames that have a body in them. */
   onPoseBatch?: (frames: readonly PoseFrame[]) => void;
   /**
    * Frames the native ring buffer dropped since the last delivery. A steady trickle means the frame
@@ -86,8 +86,12 @@ export type PoseCameraRef = {
   switchCamera(): Promise<void>;
   setFacing(facing: Facing): Promise<void>;
 
-  /** Stops the capture session and parks the landmarker; `resume()` within a minute is instant. */
+  /**
+   * Stops the capture session and parks the landmarker; `resume()` within a minute is instant.
+   * Holds until `resume()`, a change of `active`, or the view leaving the screen and coming back.
+   */
   pause(): Promise<void>;
+  /** Does nothing while `active` is false. */
   resume(): Promise<void>;
   /** Instant within a minute of `stopDetection()`; after that the landmarker is rebuilt. */
   startDetection(): Promise<void>;
