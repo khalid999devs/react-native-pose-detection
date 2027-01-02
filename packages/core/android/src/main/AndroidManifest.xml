@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.CAMERA" />
   <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+  <!-- The CAMERA permission implies this one: a back camera, which a front-only tablet lacks. -->
+  <uses-feature android:name="android.hardware.camera" android:required="false" />
 </manifest>

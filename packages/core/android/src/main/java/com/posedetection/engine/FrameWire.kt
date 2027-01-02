@@ -203,6 +203,9 @@ internal class FrameRingBuffer {
     /** Whether a drain would carry anything: frames, or the news that some were dropped. */
     fun hasBuffered(): Boolean = synchronized(lock) { count > 0 || dropped > 0 }
 
+    /** A batch flushes here, before the buffer starts dropping. */
+    fun nearlyFull(): Boolean = synchronized(lock) { count >= NEARLY_FULL }
+
     fun empty(): ByteBuffer = WireWriter.empty()
 
     private fun reset() {
@@ -214,14 +217,15 @@ internal class FrameRingBuffer {
         ticketIds.fill(0)
     }
 
-    /** The ticket that claims [frame], or 0 before a layout, when the caller sends no `snapshotId`. */
+    /** The ticket that claims [frame], or 0 when [shape] is not the current layout. */
     fun mintSnapshot(
         frame: FloatArray,
+        shape: FrameShape,
         timestampMs: Double,
         processingMs: Double,
     ): Int {
         synchronized(lock) {
-            if (stride == 0 || frame.size < stride) return 0
+            if (shape !== layout || frame.size < stride) return 0
 
             val ticket = nextTicket
             nextTicket += 1
@@ -251,12 +255,14 @@ internal class FrameRingBuffer {
     /** Always records the latest frame; buffers it if [buffered], dropping and counting the oldest. */
     fun submit(
         frame: FloatArray,
+        shape: FrameShape,
         timestampMs: Double,
         processingMs: Double,
         buffered: Boolean,
     ) {
         synchronized(lock) {
-            if (stride == 0 || frame.size < stride) return
+            // By identity: two selections of one length would pass a size check under the wrong joints.
+            if (shape !== layout || frame.size < stride) return
 
             System.arraycopy(frame, 0, latest, 0, stride)
             latestTimestamp = timestampMs
@@ -333,6 +339,8 @@ internal class FrameRingBuffer {
     companion object {
         /** Two seconds at 30 fps, which is longer than any stall a drain recovers from. */
         private const val CAPACITY = 64
+
+        private const val NEARLY_FULL = CAPACITY * 3 / 4
 
         /** Unredeemed tickets past this many are overwritten. Redemption is one microtask away. */
         private const val TICKETS = 8

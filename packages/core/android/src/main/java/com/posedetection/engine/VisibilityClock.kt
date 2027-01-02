@@ -31,12 +31,13 @@ internal class VisibilityClock {
         timestampMs: Double,
     ) {
         val elapsed = timestampMs - lastMs
-        val first = lastMs.isNaN() || !(elapsed > 0.0)
+        // After a long gap a new landmarker starts over: what was visible then says nothing about now.
+        val outlived = handingOver && elapsed > HANDOVER_MAX_GAP_MS
+        val first = lastMs.isNaN() || !(elapsed > 0.0) || outlived
         lastMs = timestampMs
         val weight = if (first) 1f else weight(elapsed)
 
-        // Only across a short gap: after a long one what was visible then says nothing about now.
-        val continuing = handingOver && !first && elapsed <= HANDOVER_MAX_GAP_MS
+        val continuing = handingOver && !first
         handingOver = false
         if (continuing) {
             for (joint in 0 until Skeleton.LANDMARK_COUNT) {

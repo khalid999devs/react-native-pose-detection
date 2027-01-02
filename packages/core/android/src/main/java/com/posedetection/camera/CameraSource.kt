@@ -46,8 +46,9 @@ internal class CameraSource(
     var facing: Facing = Facing.FRONT
         private set
 
-    var isBound: Boolean = false
-        private set
+    /** Asked of CameraX, not remembered: another view's camera ends this session without telling it. */
+    val isBound: Boolean
+        get() = boundConfig?.let { provider?.isBound(it) } ?: false
 
     var previewSize: Size = Size(1280, 720)
     var analysisSize: Size = Size(640, 480)
@@ -144,7 +145,6 @@ internal class CameraSource(
                 bind(previous)
                 onFailed(ErrorCode.CAMERA_SWITCH_FAILED, error)
             } catch (rollbackError: Throwable) {
-                isBound = false
                 onFailed(ErrorCode.CAMERA_UNAVAILABLE, rollbackError)
             }
         }
@@ -165,7 +165,6 @@ internal class CameraSource(
         startToken++
         if (!isBound) return
         unbindOwn()
-        isBound = false
         PoseLog.info(LogCategory.CAMERA) { "session stopped" }
     }
 
@@ -195,7 +194,6 @@ internal class CameraSource(
         provider = null
         lifecycleOwner = null
         onBound = null
-        isBound = false
     }
 
     private fun unbindOwn() {
@@ -214,11 +212,11 @@ internal class CameraSource(
         if (!hasCamera(provider, lens)) throw CameraMissing(lens)
         val rotation = currentRotation()
 
+        // No target rotation: with one, a TextureView preview no longer follows the display.
         val preview =
             Preview
                 .Builder()
                 .setResolutionSelector(previewSelector(previewSize))
-                .setTargetRotation(rotation)
                 .build()
         // Before the bind, so the session opens once: adding it after forced a reopen that lost the camera.
         preview.surfaceProvider = previewView.surfaceProvider
@@ -259,7 +257,6 @@ internal class CameraSource(
 
         this.analysis = analysis
         this.facing = lens
-        this.isBound = true
 
         PoseLog.info(LogCategory.CAMERA) {
             "bound $lens preview=${sizeText(boundPreviewSize, previewSize)} " +

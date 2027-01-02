@@ -4,6 +4,7 @@ import com.posedetection.Skeleton
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Driven directly, so the state machine is tested apart from the geometry. */
@@ -244,5 +245,76 @@ class TriggerRuntimeTest {
         exit.on = true
         engine.evaluate(frame, 1500, fired)
         assertEquals(1, fired.single().count)
+    }
+
+    private fun spec(
+        emit: TriggerEmit,
+        id: String = "rep",
+        debounceMs: Long = 0,
+        exitCondition: PoseCondition = exit,
+    ) = TriggerSpec(id, enter, exitCondition, emit, debounceMs, 0, false, 250)
+
+    @Test
+    fun `changing another trigger keeps a rep in progress`() {
+        val engine = TriggerEngine()
+        val fired = ArrayList<TriggerFiring>()
+        engine.setTriggers(listOf(spec(TriggerEmit.CYCLE)))
+        enter.on = true
+        engine.evaluate(frame, 1000, fired)
+
+        // Between the two thresholds, on the way back.
+        enter.on = false
+        val other = spec(TriggerEmit.ENTER, id = "other", exitCondition = Switch())
+        engine.setTriggers(listOf(spec(TriggerEmit.CYCLE), other))
+        engine.evaluate(frame, 1100, fired)
+        exit.on = true
+        engine.evaluate(frame, 1200, fired)
+
+        val rep = fired.single { it.id == "rep" }
+        assertEquals(1, rep.count)
+        assertEquals(200.0, rep.durationMs!!, 0.0)
+    }
+
+    @Test
+    fun `changing another trigger does not fire enter again`() {
+        val engine = TriggerEngine()
+        val fired = ArrayList<TriggerFiring>()
+        val rep = { spec(TriggerEmit.ENTER, debounceMs = 5000) }
+        engine.setTriggers(listOf(rep()))
+        enter.on = true
+        engine.evaluate(frame, 1000, fired)
+
+        for (step in 1..5) {
+            engine.setTriggers(listOf(rep(), spec(TriggerEmit.CYCLE, id = "other$step", exitCondition = Switch())))
+            engine.evaluate(frame, 1000L + step * 33, fired)
+        }
+        assertEquals(1, fired.count { it.id == "rep" })
+    }
+
+    @Test
+    fun `a changed trigger keeps its count and starts its state over`() {
+        val engine = TriggerEngine()
+        val fired = ArrayList<TriggerFiring>()
+        engine.setTriggers(listOf(spec(TriggerEmit.CYCLE)))
+        enter.on = true
+        engine.evaluate(frame, 1000, fired)
+        enter.on = false
+        exit.on = true
+        engine.evaluate(frame, 1100, fired)
+        enter.on = true
+        exit.on = false
+        engine.evaluate(frame, 1200, fired)
+        fired.clear()
+
+        val changedExit = Switch(on = true)
+        enter.on = false
+        engine.setTriggers(listOf(spec(TriggerEmit.CYCLE, exitCondition = changedExit)))
+        engine.evaluate(frame, 1300, fired)
+        assertTrue("it was active under the old conditions, not these", fired.isEmpty())
+
+        enter.on = true
+        engine.evaluate(frame, 1400, fired)
+        engine.evaluate(frame, 1500, fired)
+        assertEquals(listOf(2), fired.map { it.count })
     }
 }

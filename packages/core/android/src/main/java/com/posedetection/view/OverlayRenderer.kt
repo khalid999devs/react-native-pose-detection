@@ -89,8 +89,9 @@ internal class OverlayRenderer(
         this.sourceWidth = sourceWidth
         this.sourceHeight = sourceHeight
 
-        if (config.connections) drawConnections(canvas)
-        if (config.landmarks) drawLandmarks(canvas)
+        // A Paint of width 0 draws a hairline, not nothing.
+        if (config.connections && config.lineWidthDp > 0f) drawConnections(canvas)
+        if (config.landmarks && config.pointRadiusDp > 0f) drawLandmarks(canvas)
         if (config.angles.isNotEmpty()) drawAngles(canvas)
     }
 
@@ -166,11 +167,13 @@ internal class OverlayRenderer(
 
             val radius = spec.radiusDp * density
 
-            arcPaint.color = spec.color ?: config.color
-            arcBounds.set(cx - radius, cy - radius, cx + radius, cy + radius)
+            if (config.lineWidthDp > 0f) {
+                arcPaint.color = spec.color ?: config.color
+                arcBounds.set(cx - radius, cy - radius, cx + radius, cy + radius)
 
-            val start = Math.toDegrees(bisector.toDouble()).toFloat() - degrees / 2f
-            canvas.drawArc(arcBounds, start, degrees, false, arcPaint)
+                val start = Math.toDegrees(bisector.toDouble()).toFloat() - degrees / 2f
+                canvas.drawArc(arcBounds, start, degrees, false, arcPaint)
+            }
 
             if (spec.label) drawLabel(canvas, degrees, spec, cx, cy, radius, bisector)
         }

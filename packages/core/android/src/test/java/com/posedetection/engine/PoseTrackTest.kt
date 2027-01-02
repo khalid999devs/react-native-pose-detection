@@ -18,6 +18,33 @@ class PoseTrackTest {
     }
 
     @Test
+    fun `the gap follows the frame's own cost when the model misses the rate`() {
+        assertEquals("a cost inside the rate changes nothing", 250.0, Continuity.maxGapMs(10.0, 89.0), 1e-9)
+        assertEquals(1_000.0, Continuity.maxGapMs(10.0, 400.0), 1e-9)
+        assertEquals(1_000.0, Continuity.maxGapMs(0.0, 400.0), 1e-9)
+    }
+
+    @Test
+    fun `the interval keeps the fraction of a millisecond`() {
+        assertEquals(0.0333667f, Continuity.elapsedSeconds(1_000.0, 1_033.3667, 200.0), 1e-7f)
+    }
+
+    @Test
+    fun `no interval is measured from nothing, backwards, in place or across a gap`() {
+        assertTrue("no earlier frame", Continuity.elapsedSeconds(0.0, 1_000.0, 2_000.0).isNaN())
+        assertTrue("a lens with an older clock", Continuity.elapsedSeconds(9_000.0, 1_000.0, 200.0).isNaN())
+        assertTrue("a repeated frame", Continuity.elapsedSeconds(1_000.0, 1_000.0, 200.0).isNaN())
+        assertTrue("a gap", Continuity.elapsedSeconds(1_000.0, 1_201.0, 200.0).isNaN())
+        assertEquals("the gap itself still counts", 0.2f, Continuity.elapsedSeconds(1_000.0, 1_200.0, 200.0), 1e-6f)
+    }
+
+    @Test
+    fun `a model slower than the rate's floor still has a velocity`() {
+        val maxGapMs = Continuity.maxGapMs(10.0, 300.0)
+        assertEquals(0.3f, Continuity.elapsedSeconds(1_000.0, 1_300.0, maxGapMs), 1e-6f)
+    }
+
+    @Test
     fun `the first frame starts the track`() {
         val track = PoseTrack(10)
         assertNull(track.advance(body, 0.0))

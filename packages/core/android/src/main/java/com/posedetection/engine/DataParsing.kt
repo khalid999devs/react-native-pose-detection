@@ -15,8 +15,8 @@ internal fun parseData(raw: Map<*, *>?): DataSettings {
     return DataSettings(
         mode = DataMode.from(raw["mode"] as? String),
         // A zero or negative interval would emit on every frame under a name that promises not to.
-        throttleMs = (raw["throttleMs"] as? Number)?.toLong()?.coerceAtLeast(1L) ?: DEFAULT_THROTTLE_MS,
-        flushMs = (raw["flushMs"] as? Number)?.toLong()?.coerceAtLeast(1L) ?: DEFAULT_FLUSH_MS,
+        throttleMs = duration(raw["throttleMs"], DEFAULT_THROTTLE_MS, floor = 1L),
+        flushMs = duration(raw["flushMs"], DEFAULT_FLUSH_MS, floor = 1L),
         landmarks = raw["landmarks"] as? Boolean ?: true,
         worldLandmarks = raw["worldLandmarks"] as? Boolean ?: false,
     )

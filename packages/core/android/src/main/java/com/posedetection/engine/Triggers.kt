@@ -18,7 +18,8 @@ internal enum class TriggerEmit {
     }
 }
 
-internal class TriggerSpec(
+/** Compared by value, conditions included: an unchanged trigger keeps its state across a props update. */
+internal data class TriggerSpec(
     val id: String,
     val enter: PoseCondition,
     /** Defaults to not-`enter`, or a trigger with no `exit` could never return to idle. */
@@ -159,7 +160,8 @@ internal class TriggerEngine {
                 Array(specs.size) { index ->
                     val spec = specs[index]
                     val carried = previous.firstOrNull { it.spec.id == spec.id }
-                    TriggerRuntime(spec, carried?.count ?: 0)
+                    // Under changed conditions, a carried `active` could complete a rep nobody did.
+                    if (carried?.spec == spec) carried else TriggerRuntime(spec, carried?.count ?: 0)
                 }
         }
     }
