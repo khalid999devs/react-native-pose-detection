@@ -260,6 +260,7 @@ public class PoseCameraView: ExpoView {
   deinit {
     // Also covers a view released without ever being detached.
     removeObservers()
+    detector.value?.retire()
     if let id = streamId {
       FrameStreams.shared.unregister(stream, id: id)
     }

@@ -53,7 +53,8 @@ let package = Package(
         "view/OverlayProjection.swift",
         "export/ExportCanvas.swift",
         "export/SampleClock.swift",
-        "detector/StaticOptions.swift"
+        "detector/StaticOptions.swift",
+        "detector/FramesInFlight.swift"
       ]
     ),
     .testTarget(

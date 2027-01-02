@@ -173,7 +173,7 @@ extension PoseCameraView {
 
   private func adoptDetector(_ created: PoseDetector, request: DelegateRequest, generation: Int) {
     guard generation == detectorGeneration else {
-      created.shutdown()
+      created.retire()
       return
     }
     detectorPending = false
@@ -233,10 +233,8 @@ extension PoseCameraView {
     detectorPending = false
     detectorRequest = nil
     guard let doomed = detector.value else { return }
-    doomed.shutdown()
     detector.value = nil
-    // Released on the queue that hands it frames, so the deallocation cannot overlap a detect call.
-    analysisQueue.async { _ = doomed }
+    doomed.retire()
   }
 
   /// A failed graph gives every later frame the same error, so only a new one detects again.
